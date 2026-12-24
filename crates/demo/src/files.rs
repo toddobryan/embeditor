@@ -54,6 +54,12 @@ fn read(bytes: &[u8]) -> Result<(Document, Option<String>), String> {
     Ok((converted.document, Some(message)))
 }
 
+#[cfg(feature = "desktop")]
+fn file_name(path: &std::path::Path) -> String {
+    let name = path.file_name().unwrap_or(path.as_os_str());
+    name.to_string_lossy().into_owned()
+}
+
 pub fn use_files(editor: Signal<Editor>, message: Signal<String>) -> Files {
     let files = Files {
         editor,
@@ -158,7 +164,12 @@ impl Files {
     /// Returns whether the document was saved.
     async fn save(self) -> bool {
         #[cfg(feature = "desktop")]
-        return self.save_to(self.place.peek().clone()).await;
+        {
+            // Not in one line: `place` would stay borrowed during the save,
+            // which sets it.
+            let place = self.place.peek().clone();
+            self.save_to(place).await
+        }
         #[cfg(not(feature = "desktop"))]
         return self.download();
     }
@@ -212,10 +223,10 @@ impl Files {
             return;
         };
         match folder::open(dir.path()) {
-            Ok(doc) => self.begin(Action::Open(Opened {
+            Ok((doc, dir)) => self.begin(Action::Open(Opened {
                 doc,
-                name: dir.file_name(),
-                place: Some(Place::Folder(dir.path().to_owned())),
+                name: file_name(dir),
+                place: Some(Place::Folder(dir.to_owned())),
                 message: String::new(),
             })),
             Err(e) => {
@@ -249,8 +260,7 @@ impl Files {
                 self.editor.write().mark_saved();
                 let path = place.path();
                 self.message.set(format!("Saved to {}", path.display()));
-                let name = path.file_name().unwrap_or(path.as_os_str());
-                self.name.set(name.to_string_lossy().into_owned());
+                self.name.set(file_name(path));
                 self.place.set(Some(place));
                 true
             }

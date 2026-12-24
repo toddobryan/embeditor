@@ -25,11 +25,18 @@ impl Place {
     }
 }
 
-pub fn open(dir: &Path) -> Result<Document, String> {
+/// Open the document in a folder. Also returns the folder, which may not be
+/// the one given: file choosers tend to select `snips` in a document's folder.
+pub fn open(dir: &Path) -> Result<(Document, &Path), String> {
+    let dir = match dir.parent() {
+        Some(parent) if dir.ends_with("snips") && folder::is_document(parent) => parent,
+        _ => dir,
+    };
     if !folder::is_document(dir) {
         return Err("there is no embeditor document in that folder".into());
     }
-    folder::load(dir, &EmbedRegistry::with_builtins()).map_err(|e| e.to_string())
+    let doc = folder::load(dir, &EmbedRegistry::with_builtins()).map_err(|e| e.to_string())?;
+    Ok((doc, dir))
 }
 
 /// Save a document where it came from. Returns false, having done nothing, if
@@ -75,21 +82,26 @@ mod tests {
         let dir = tmp.path().join("program");
         let place = save_new(&with_snip(), &dir).unwrap();
         assert_eq!(place, Place::Folder(dir.clone()));
-        let mut doc = open(&dir).unwrap();
+        let (mut doc, _) = open(&dir).unwrap();
         doc.insert_text(0, "new ");
         assert_eq!(save(&doc, &place), Ok(true));
-        let text = open(&dir).unwrap().text().to_string();
+        let text = open(&dir).unwrap().0.text().to_string();
         assert_eq!(text, doc.text().to_string());
+        // Choosing the folder inside it is an easy mistake.
+        assert_eq!(open(&dir.join("snips")).unwrap().1, dir);
     }
 
     #[test]
     fn a_new_document_never_replaces_anything() {
         let tmp = tempfile::tempdir().unwrap();
         save_new(&with_snip(), tmp.path()).unwrap();
-        let before = open(tmp.path()).unwrap().text().to_string();
+        let before = open(tmp.path()).unwrap().0.text().to_string();
         assert!(save_new(&Document::new(), tmp.path()).is_err());
-        assert_eq!(open(tmp.path()).unwrap().text().to_string(), before);
-        assert!(open(&tmp.path().join("snips")).is_err());
+        let after = open(tmp.path()).unwrap().0.text().to_string();
+        assert_eq!(after, before);
+        let snips = tmp.path().join("snips");
+        let snip = fs::read_dir(snips).unwrap().next().unwrap().unwrap();
+        assert!(open(&snip.path()).is_err());
     }
 
     #[test]

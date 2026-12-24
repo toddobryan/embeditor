@@ -1,0 +1,7 @@
+# A signal must not stay borrowed across an await: any use of it meanwhile
+# would panic.
+await-holding-invalid-types = [
+  "generational_box::GenerationalRef",
+  "generational_box::GenerationalRefMut",
+  "dioxus_signals::WriteLock",
+]

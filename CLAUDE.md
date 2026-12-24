@@ -10,6 +10,7 @@ crate layout, and `FORMAT.md` for the file format.
 cargo test -p embeditor-core -p embeditor-wxme
 cargo test -p embeditor-demo --features desktop    # opening and saving
 cargo clippy --workspace --all-targets --target wasm32-unknown-unknown
+cargo clippy -p embeditor-demo --all-targets --features desktop
 cargo fmt --all
 cd crates/demo && dx serve --platform web          # or --platform desktop
 ```
@@ -115,6 +116,10 @@ opens with no place to save, so Save asks for a folder.
 
 ## Things to know
 
+- **Never hold a signal's `peek()`, `read()`, or `write()` across an `await`**,
+  even as a temporary in the same statement: the next use of it panics.
+  `clippy.toml` makes Clippy warn about this, but the desktop's code is only
+  checked with `cargo clippy -p embeditor-demo --features desktop`.
 - **Every edit goes through `Editor::replace`**, which records undo. Embeds stay
   in their document's table after deletion because undo refers to them by id.
   Don't call `collect_garbage` on a document that has undo history.
@@ -134,9 +139,14 @@ window doesn't, but needs a real click first to get the focus.) The desktop app
 was run on a separate display with Xephyr, so that tests can't type into other
 windows.
 
-Not yet tried: the desktop's file dialogs, input methods, Safari, Windows, and
-macOS. Older Linux computers are the main target, so speed matters: with 2,000
-lines and a processor slowed 6 times, a letter took 60 ms to appear in Chrome.
+The desktop's file dialogs were tested on 2026-12-24 with GTK's real chooser, by
+giving the app its own D-Bus session, home, and `XDG_RUNTIME_DIR`. That found
+two bugs that no other test could: Save crashed, and WebKit's file input covered
+part of the next button.
+
+Not yet tried: input methods, Safari, Windows, and macOS. Older Linux computers
+are the main target, so speed matters: with 2,000 lines and a processor slowed 6
+times, a letter took 60 ms to appear in Chrome.
 
 ## Next
 

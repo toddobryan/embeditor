@@ -8,7 +8,12 @@ button, .file {
   background: light-dark(#fff, #232732); color: inherit; cursor: pointer;
 }
 button:disabled { opacity: 0.45; cursor: default; }
-.file input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+/* The label takes the clicks. In WebKit, the input's own button sticks out of it,
+   which would cover part of the next button. */
+.file input {
+  position: absolute; opacity: 0; width: 1px; height: 1px; overflow: hidden;
+  pointer-events: none;
+}
 .file:focus-within, button:focus-visible { outline: 2px solid #2f6fde; outline-offset: 2px; }
 .editor { flex: 3; min-height: 0; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
 .panes { flex: 2; min-height: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
