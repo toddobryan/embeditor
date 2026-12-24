@@ -30,6 +30,8 @@ suit Git. Both ask before discarding unsaved changes.
 | Ctrl+A | Select the box's contents, then the enclosing document |
 | Ctrl+C, Ctrl+X, Ctrl+V | Copy, cut, paste. Other programs get plain code. You can paste images |
 | Ctrl+Z, Ctrl+Shift+Z or Ctrl+Y | Undo, redo |
+| Ctrl+plus, Ctrl+minus, Ctrl+0 | Larger, smaller, or normal text. In a browser, these zoom the page, and the buttons change only the text |
+| `\lambda`, then Alt+\ | λ. The names are DrRacket's and more of LaTeX's, listed in `crates/embeditor-core/src/names.rs`. The start of a name is enough if only one fits. Also `\R` or `\bR` for ℝ, `\^2` for ², `\_1` for ₁, and `\frac12` for ½ |
 
 On a Mac, use Command instead of Ctrl. *Insert box* puts the selection inside
 the new box.
@@ -145,9 +147,9 @@ Licensed under either of
 at your option.
 
 The fonts in `crates/embeditor-dioxus/fonts` are parts of Google Sans Code, Noto
-Sans Mono, and Roboto Mono, under the SIL Open Font License 1.1, and of DejaVu
-Sans Mono, under the Bitstream Vera and Arev licenses. The license and copyright
-of each are beside it.
+Sans Mono, Roboto Mono, and JuliaMono, under the SIL Open Font License 1.1, and
+of DejaVu Sans Mono, under the Bitstream Vera and Arev licenses. The license and
+copyright of each are beside it.
 
 Unless you explicitly state otherwise, any contribution intentionally submitted
 for inclusion in this work by you, as defined in the Apache-2.0 license, shall

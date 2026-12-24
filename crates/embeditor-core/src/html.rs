@@ -44,7 +44,7 @@ pub(crate) fn page(doc: &Document) -> String {
 <title>Read-only view</title>
 <style>
 :root {{ color-scheme: light dark; }}
-body {{ margin: 24px; font: 15px/1.5 ui-monospace, Menlo, Consolas, "DejaVu Sans Mono", monospace; }}
+body {{ margin: 24px; font: 12pt/1.5 ui-monospace, Menlo, Consolas, "DejaVu Sans Mono", monospace; }}
 .doc {{ white-space: pre; tab-size: 4; }}
 .box, .text, .unknown {{
   display: inline-block; vertical-align: baseline; margin: 2px; padding: 1px 6px;

@@ -5,11 +5,13 @@
 
 Google Sans Code has no Greek and few mathematical symbols, so those come from
 Noto Sans Mono, and `∑∏∫`, which that lacks, from Roboto Mono. Some of Noto's
-symbols are two or three columns wide. If DejaVu Sans Mono has them, they come
-from there, as do any that the others lack: all of its characters are one column
-wide. Letters in the first three have the same width, and DejaVu's are adjusted.
+symbols are two or three columns wide. Those come from DejaVu Sans Mono or, if
+it lacks them, JuliaMono, as do any that the others lack: all of their
+characters are one column wide. Letters in all but DejaVu have the same width,
+and DejaVu's are adjusted.
 """
 
+import re
 import urllib.parse
 import urllib.request
 import zipfile
@@ -29,20 +31,29 @@ DEJAVU = (
     "https://github.com/dejavu-fonts/dejavu-fonts/releases/download/"
     "version_2_37/dejavu-fonts-ttf-2.37.zip"
 )
+JULIA = (
+    "https://raw.githubusercontent.com/cormullion/juliamono/"
+    "5c85612615eb521dde5976b032ac259dd976387c/"
+)
 HERE = Path(__file__).parent
 WIDTH = 0.6  # of a character, relative to the font's size
 
 # Greek, super- and subscripts, letterlike symbols, number forms, arrows,
-# mathematical operators, technical symbols, boxes and shapes, and more
-# mathematical symbols and arrows.
+# mathematical operators, technical symbols, boxes and shapes, miscellaneous
+# symbols, more mathematical symbols and arrows, and double-struck letters and
+# digits.
 SYMBOLS = [
     *range(0x370, 0x400),
     *range(0x1D2C, 0x1D6B),
     *range(0x2070, 0x20A0),
     *range(0x2100, 0x2400),
-    *range(0x2500, 0x2600),
+    *range(0x2500, 0x2670),
     *range(0x27C0, 0x2800),
     *range(0x2900, 0x2B00),
+    *range(0x1D538, 0x1D56C),
+    *range(0x1D7D8, 0x1D7E2),
+    *map(ord, "†‡✓ᶜᶠʰʲˡʳˢʷˣʸᶻⱼⱽ"),
+    ord("א"),  # as a symbol, not for Hebrew
 ]
 
 
@@ -69,6 +80,15 @@ def dejavu():
     for glyph, (advance, bearing) in metrics.items():
         metrics[glyph] = (width if advance else 0, bearing)
     return font, read("LICENSE")
+
+
+def julia():
+    font = TTFont(BytesIO(fetch(JULIA + "JuliaMono-Regular.ttf")))
+    # Its license doesn't let other versions use its name.
+    for record in font["name"].names:
+        if record.nameID in (1, 3, 4, 6, 16):
+            record.string = "embeditor-more"
+    return font, fetch(JULIA + "LICENSE")
 
 
 def characters(font):
@@ -106,13 +126,23 @@ code = google("googlesanscode/GoogleSansCode[wght].ttf")
 noto = google("notosansmono/NotoSansMono[wdth,wght].ttf")
 roboto = google("robotomono/RobotoMono[wght].ttf")
 narrow = dejavu()
+more = julia()
 
 in_code = characters(code[0])
 in_sums = set(map(ord, "∑∏∫"))
 in_narrow = characters(narrow[0]) & set(SYMBOLS)
-in_symbols = characters(noto[0]) & set(SYMBOLS) - in_code - (wide(noto[0]) & in_narrow)
+in_symbols = characters(noto[0]) & set(SYMBOLS) - in_code - wide(noto[0])
+in_narrow -= in_code | in_symbols | in_sums
+in_more = characters(more[0]) & set(SYMBOLS) - in_code - in_symbols - in_sums - in_narrow
+
+# The characters that can be entered by name.
+names = (HERE / "../../embeditor-core/src/names.rs").read_text()
+named = {ord(c) for c in re.findall(r"^    \(\"[^\"]+\", '(.)'\),$", names, re.MULTILINE)}
+missing = named - in_code - in_symbols - in_sums - in_narrow - in_more
+assert named and not missing, "Not in the fonts: " + "".join(map(chr, missing))
 
 save("code", code, in_code)
 save("symbols", noto, in_symbols)
 save("sums", roboto, in_sums)
-save("narrow", narrow, in_narrow - in_code - in_symbols - in_sums)
+save("narrow", narrow, in_narrow)
+save("more", more, in_more)

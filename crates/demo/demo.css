@@ -7,6 +7,8 @@ button, .file {
   font: inherit; padding: 4px 12px; border: 1px solid var(--line); border-radius: 6px;
   background: light-dark(#fff, #232732); color: inherit; cursor: pointer;
 }
+.icon { padding: 4px 8px; }
+.icon svg { display: block; height: 1.5em; }
 button:disabled { opacity: 0.45; cursor: default; }
 /* The label takes the clicks. In WebKit, the input's own button sticks out of it,
    which would cover part of the next button. */
@@ -23,7 +25,7 @@ pre {
   flex: 1; min-height: 0; margin: 0; padding: 10px; overflow: auto;
   /* The editor's own fonts. */
   font: 13px/1.5 "embeditor code", "embeditor symbols", "embeditor sums", "embeditor narrow",
-    monospace;
+    "embeditor more", monospace;
   border: 1px solid var(--line); border-radius: 8px; background: light-dark(#fff, #1b1e26);
 }
 pre.error { color: light-dark(#a3271b, #ff9d8f); white-space: pre-wrap; }

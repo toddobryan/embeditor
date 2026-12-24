@@ -8,11 +8,12 @@ use base64::prelude::BASE64_STANDARD;
 
 /// Defines the font families that `style.css` uses.
 pub(crate) static FONT_FACES: LazyLock<String> = LazyLock::new(|| {
-    let fonts: [(&str, &[u8]); 4] = [
+    let fonts: [(&str, &[u8]); 5] = [
         ("code", include_bytes!("../fonts/code.woff2")),
         ("symbols", include_bytes!("../fonts/symbols.woff2")),
         ("sums", include_bytes!("../fonts/sums.woff2")),
         ("narrow", include_bytes!("../fonts/narrow.woff2")),
+        ("more", include_bytes!("../fonts/more.woff2")),
     ];
     let face = |(name, bytes)| {
         let data = BASE64_STANDARD.encode(bytes);

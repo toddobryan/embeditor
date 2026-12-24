@@ -11,8 +11,9 @@
   background: var(--em-bg);
   color: var(--em-fg);
   /* See fonts.rs. The first has no Greek and few symbols. */
-  font: 15px/1.5 "embeditor code", "embeditor symbols", "embeditor sums", "embeditor narrow",
-    ui-monospace, monospace;
+  /* page.js changes the size. */
+  font: var(--em-font-size, 12pt)/1.5 "embeditor code", "embeditor symbols", "embeditor sums", "embeditor narrow",
+    "embeditor more", ui-monospace, monospace;
   /* The caret must be able to go between any two characters. */
   font-variant-ligatures: none;
 }

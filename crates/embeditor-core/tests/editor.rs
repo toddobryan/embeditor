@@ -370,3 +370,48 @@ fn replacing_the_document_is_visible_and_resets_history() {
     assert!(!ed.can_undo() && ed.selection() == &Selection::default());
     assert_eq!(src(&ed), "new");
 }
+
+#[test]
+fn names_become_characters() {
+    let mut ed = boxed();
+    ed.type_text(" \\lambda");
+    ed.complete_name();
+    assert_eq!(src(&ed), "(f x λ)");
+    // One step to undo, and the caret is after the character.
+    ed.type_text("y");
+    assert_eq!(src(&ed), "(f x λy)");
+    ed.undo();
+    ed.undo();
+    assert_eq!(src(&ed), "(f x \\lambda)");
+    ed.redo();
+    assert_eq!(src(&ed), "(f x λ)");
+
+    // Several names start like this, so it takes two steps.
+    ed.type_text("\\subs");
+    ed.complete_name();
+    assert_eq!(src(&ed), "(f x λ\\subset)");
+    ed.complete_name();
+    assert_eq!(src(&ed), "(f x λ⊂)");
+}
+
+#[test]
+fn other_text_is_left_alone() {
+    // The second has a backslash that's too far back.
+    for text in ["lambda", "\\lambda and more than that", "\\", "\\zzz", ""] {
+        let mut ed = Editor::new(Document::from_plain_text(text));
+        ed.move_doc_edge(true, false);
+        ed.complete_name();
+        assert_eq!(src(&ed), text);
+        assert!(!ed.can_undo());
+    }
+    // Nor does it look outside the box, or replace a selection.
+    let mut ed = Editor::new(Document::from_plain_text("\\lambda"));
+    ed.move_doc_edge(true, false);
+    ed.move_left(false, true);
+    ed.complete_name();
+    assert_eq!(src(&ed), "\\lambda");
+    ed.move_doc_edge(true, false);
+    ed.insert_box().unwrap();
+    ed.complete_name();
+    assert_eq!(src(&ed), "\\lambda");
+}

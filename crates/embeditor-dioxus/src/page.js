@@ -353,6 +353,10 @@ function onKey(ev) {
     case "Escape":
       return exitBox(), true;
   }
+  // Option+\ types « on a Mac.
+  if (ev.altKey && !ctrl && (ev.key === "\\" || ev.key === "«")) {
+    return command("completeName"), true;
+  }
   if (!ctrl || ev.altKey) return false;
   switch (ev.key.toLowerCase()) {
     case "z":
@@ -367,6 +371,47 @@ function onKey(ev) {
       return copy(ev.key.toLowerCase() === "x"), true;
   }
   return false;
+}
+
+// ---- text size ----
+
+const SIZES = [6, 7, 8, 9, 10, 11, 12, 14, 16, 18, 20, 24, 28, 32, 36, 48, 60, 72];
+const DEFAULT_SIZE = 12; // points, as in style.css
+let fontSize = DEFAULT_SIZE;
+
+// Sent by `change_text_size` in lib.rs.
+function onTextSize(ev) {
+  enqueue({
+    measures: true,
+    run() {
+      const at = SIZES.indexOf(fontSize) + { larger: 1, smaller: -1 }[ev.detail];
+      const size = ev.detail === "normal" ? DEFAULT_SIZE : SIZES[at];
+      if (size) setFontSize(size);
+    },
+  });
+}
+
+// Only on the desktop: in a browser, these keys zoom the whole page.
+function onSizeKey(ev) {
+  if (!(ev.ctrlKey || ev.metaKey) || ev.altKey) return;
+  const detail = { "+": "larger", "=": "larger", "-": "smaller", 0: "normal" }[ev.key];
+  if (!detail) return;
+  ev.preventDefault();
+  onTextSize({ detail });
+}
+
+// Keeps the caret in view if it was, and otherwise the line at the top.
+function setFontSize(size) {
+  fontSize = size;
+  goalX = null;
+  const { top, bottom } = scroll.getBoundingClientRect();
+  const at = caret.getBoundingClientRect();
+  const line = Array.from(root.children).find((el) => el.getBoundingClientRect().bottom > top);
+  const before = line?.getBoundingClientRect().top;
+  scroll.style.setProperty("--em-font-size", `${size}pt`);
+  if (line) scroll.scrollTop += line.getBoundingClientRect().top - before;
+  const r = draw();
+  if (r && at.bottom > top && at.top < bottom) reveal(r);
 }
 
 // The clipboard can only be filled during a copy event, and Rust can't answer
@@ -464,6 +509,9 @@ input.addEventListener("compositionend", () => {
   input.classList.remove("em-composing");
   takeInput();
 });
+window.addEventListener("embeditor-text-size", onTextSize);
+// These work wherever the focus is.
+if (window.ipc) window.addEventListener("keydown", onSizeKey);
 input.addEventListener("focus", () => scroll.classList.add("em-focused"));
 input.addEventListener("blur", () => scroll.classList.remove("em-focused"));
 
@@ -509,4 +557,6 @@ for (;;) {
 changes.disconnect();
 resizes.disconnect();
 document.fonts.removeEventListener("loadingdone", draw);
+window.removeEventListener("embeditor-text-size", onTextSize);
+window.removeEventListener("keydown", onSizeKey);
 images.forEach((url) => URL.revokeObjectURL(url));

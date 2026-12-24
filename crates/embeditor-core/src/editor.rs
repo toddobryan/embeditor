@@ -17,6 +17,7 @@ use crate::document::{DocError, Document, sanitize};
 use crate::embed::{Embed, EmbedId, EmbedRegistry, is_embed_char};
 use crate::export::ExportCtx;
 use crate::format::{self, FormatError};
+use crate::names::{self, Completion};
 
 pub type Path = Vec<EmbedId>;
 
@@ -391,6 +392,33 @@ impl Editor {
 
     pub fn tab(&mut self) {
         self.type_text(INDENT);
+    }
+
+    /// Replace a name before the caret, like `\lambda`, with its character, as
+    /// DrRacket does. If there are several names it could become, only adds
+    /// what they have in common. See [`names`](crate::names).
+    pub fn complete_name(&mut self) {
+        if !self.sel.is_empty() {
+            return;
+        }
+        let at = self.sel.range().start;
+        let longest = names::all().map(|(name, _)| name.len()).max().unwrap_or(0);
+        let start = at.saturating_sub(longest + 1);
+        let before = self.current().text().slice(start..at).to_string();
+        let Some((_, entered)) = before.rsplit_once('\\') else {
+            return;
+        };
+        let name = at - entered.chars().count();
+        let path = self.sel.path.clone();
+        match names::complete(entered) {
+            Some(Completion::Char(c)) => {
+                self.replace(path, name - 1..at, c.to_string(), Kind::Other);
+            }
+            Some(Completion::Name(longer)) if longer != entered => {
+                self.replace(path, name..at, longer.to_owned(), Kind::Other);
+            }
+            _ => {}
+        }
     }
 
     pub fn backspace(&mut self, word: bool) {

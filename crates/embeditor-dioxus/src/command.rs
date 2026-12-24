@@ -115,6 +115,7 @@ pub enum Command {
         mime: String,
         data: String,
     },
+    CompleteName,
     ExitBox,
     Undo,
     Redo,
@@ -199,6 +200,7 @@ fn run(command: Command, ed: &mut Editor, drag: &mut Option<Pos>) {
         Command::ExitBox => {
             ed.exit_box();
         }
+        Command::CompleteName => ed.complete_name(),
         Command::Undo => ed.undo(),
         Command::Redo => ed.redo(),
     }

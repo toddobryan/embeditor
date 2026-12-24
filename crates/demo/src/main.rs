@@ -12,7 +12,7 @@ use embeditor_core::builtin::Image;
 use embeditor_core::{
     Document, Editor, EmbedRegistry, ExportCtx, Pos, archive_files, export, load, save,
 };
-use embeditor_dioxus::{EditorView, insert_image_file};
+use embeditor_dioxus::{EditorView, TextSize, change_text_size, insert_image_file};
 use files::{FileButtons, FilePicker, UnsavedDialog, use_files};
 
 const LANGUAGE: &str = "racket";
@@ -115,6 +115,8 @@ fn App() -> Element {
                     onclick: move |_| editor.write().redo(),
                     "Redo"
                 }
+                TextSizeButton { change: TextSize::Smaller, label: "Smaller text", sign: "M7 10h6" }
+                TextSizeButton { change: TextSize::Larger, label: "Larger text", sign: "M7 10h6M10 7v6" }
                 span { role: "status", "{message}" }
             }
             div { class: "editor",
@@ -139,6 +141,31 @@ fn App() -> Element {
     }
 }
 
+/// A button with a magnifying glass. `sign` is the path drawn in it.
+#[component]
+fn TextSizeButton(change: TextSize, label: String, sign: String) -> Element {
+    rsx! {
+        button {
+            class: "icon",
+            title: "{label}",
+            aria_label: "{label}",
+            onclick: move |_| change_text_size(change),
+            svg {
+                view_box: "0 0 24 24",
+                width: "20",
+                height: "20",
+                fill: "none",
+                stroke: "currentColor",
+                stroke_width: "2",
+                stroke_linecap: "round",
+                path { d: "M15.5 15.5L21 21" }
+                circle { cx: "10", cy: "10", r: "7" }
+                path { d: sign }
+            }
+        }
+    }
+}
+
 #[cfg(not(feature = "desktop"))]
 fn main() {
     dioxus::launch(App);
@@ -146,8 +173,11 @@ fn main() {
 
 #[cfg(feature = "desktop")]
 fn main() {
-    use dioxus::desktop::{Config, WindowBuilder};
-    let window = WindowBuilder::new().with_title("embeditor");
+    use dioxus::desktop::{Config, LogicalSize, WindowBuilder};
+    // Wide enough for the toolbar.
+    let window = WindowBuilder::new()
+        .with_title("embeditor")
+        .with_inner_size(LogicalSize::new(920.0, 700.0));
     let mut config = Config::new().with_window(window);
     // Dioxus's default menus don't suit us, but on a Mac the keyboard
     // shortcuts for the clipboard depend on them.

@@ -37,11 +37,16 @@ Made by the maintainer:
   Images are named after their files. Boxes can only be named by renaming the
   folder so far; a command for it would need to be undoable.
 - The font for code is Google Sans Code, with Noto Sans Mono for Greek and symbols,
-  which it lacks. `∑∏∫` are from Roboto Mono. Symbols that Noto makes two columns
-  wide, like `∅` and `⇔`, are from DejaVu Sans Mono, where they're one; the 25
-  that DejaVu lacks are still wide. All are part of the program (63 KB,
+  which it lacks. `∑∏∫` are from Roboto Mono. Symbols that Noto lacks or makes two
+  columns wide, like `∅` and `⇔`, are from DejaVu Sans Mono, or else JuliaMono, so
+  every character is one column. All are part of the program (151 KB,
   `fonts/make.py`), so that it looks the same everywhere.
   `view.html` uses the reader's own font, to keep saved documents small.
+- Text is 12 points. Two buttons change it, and on the desktop Ctrl+plus,
+  Ctrl+minus, and Ctrl+0. In browsers those keys still zoom the page.
+- Characters are entered as in DrRacket: `\lambda`, then Alt+\. The names are
+  DrRacket's, plus LaTeX's that it lacks (`names.rs`), and `make.py` fails if a
+  named character isn't in the fonts.
 
 Proposed by Claude and built, but not specifically confirmed:
 - Each snip has a folder, not a single file.

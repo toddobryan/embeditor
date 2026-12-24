@@ -31,6 +31,29 @@ pub const STYLE: &str = include_str!("style.css");
 
 const PAGE_JS: &str = include_str!("page.js");
 
+/// See [`change_text_size`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TextSize {
+    Larger,
+    Smaller,
+    /// The size it was at first.
+    Normal,
+}
+
+/// Change the size of the text in every editor on the page. On the desktop,
+/// the editor also does this for Ctrl+plus, Ctrl+minus, and Ctrl+0, which in a
+/// browser zoom the page.
+pub fn change_text_size(change: TextSize) {
+    let change = match change {
+        TextSize::Larger => "larger",
+        TextSize::Smaller => "smaller",
+        TextSize::Normal => "normal",
+    };
+    document::eval(&format!(
+        "window.dispatchEvent(new CustomEvent('embeditor-text-size', {{ detail: '{change}' }}));"
+    ));
+}
+
 /// A position as `page.js` reads it.
 fn line_col(ed: &Editor, pos: &Pos) -> String {
     let text = ed.current().text();

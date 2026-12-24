@@ -23,6 +23,7 @@ pub mod export;
 pub mod folder;
 pub mod format;
 pub mod html;
+pub mod names;
 pub mod racket;
 
 pub use document::{DocError, Document, Fragment};
