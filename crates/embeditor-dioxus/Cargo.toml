@@ -2,6 +2,7 @@
 name = "embeditor-dioxus"
 version.workspace = true
 edition.workspace = true
+license.workspace = true
 description = "Dioxus component for editing embeditor-core documents"
 
 [dependencies]

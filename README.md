@@ -99,3 +99,7 @@ supply their own views or registries to the component.
 - Touch selection, screen reader support, line wrapping, and right-to-left text.
 - Testing on Windows, macOS, and Safari, and with input methods. So far it has
   been tested on Linux, in Chrome, Firefox, and the desktop app.
+
+## License
+
+[Apache License, Version 2.0](LICENSE).
