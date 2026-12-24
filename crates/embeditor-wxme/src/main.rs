@@ -5,11 +5,11 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
-use embeditor_core::{archive_files, folder};
+use embeditor_core::{Document, ExportCtx, archive_files, export, folder};
 use embeditor_wxme::{convert, is_wxme};
 
 const USAGE: &str = "\
-Usage: embeditor-convert [--zip] [-o FOLDER] FILE-OR-FOLDER...
+Usage: embeditor-convert [--zip | --program] [-o FOLDER] FILE-OR-FOLDER...
 
 Converts programs that DrRacket saved with images or boxes in them. Each
 becomes a folder of its own, named after the file. Given a folder, converts
@@ -17,12 +17,14 @@ all such files in it and the folders inside it. Ordinary text files need no
 converting and are skipped.
 
   --zip       Make a zip file of each program instead of a folder
+  --program   Also put program.rkt in each folder, which Racket can run
   -o FOLDER   Put the results there instead of beside the originals
 ";
 
 #[derive(Default)]
 struct Options {
     zip: bool,
+    program: bool,
     out: Option<PathBuf>,
 }
 
@@ -33,6 +35,7 @@ fn main() -> ExitCode {
     while let Some(arg) = args.next() {
         match arg.to_str() {
             Some("--zip") => options.zip = true,
+            Some("--program") => options.program = true,
             Some("-o") if let Some(out) = args.next() => options.out = Some(out.into()),
             Some("-h" | "--help") => {
                 print!("{USAGE}");
@@ -45,7 +48,7 @@ fn main() -> ExitCode {
             _ => paths.push(PathBuf::from(arg)),
         }
     }
-    if paths.is_empty() {
+    if paths.is_empty() || options.zip && options.program {
         eprint!("{USAGE}");
         return ExitCode::from(2);
     }
@@ -139,5 +142,16 @@ fn convert_file(
     } else {
         folder::save(&doc, &to).map_err(|e| e.to_string())?;
     }
-    Ok(Some((to, converted.notes)))
+    let mut notes = converted.notes;
+    if options.program
+        && let Err(e) = write_program(&doc, &to)
+    {
+        notes.push(format!("there's no program.rkt: {e}"));
+    }
+    Ok(Some((to, notes)))
+}
+
+fn write_program(doc: &Document, dir: &Path) -> Result<(), String> {
+    let program = export(doc, &ExportCtx::new("racket")).map_err(|e| e.to_string())?;
+    fs::write(dir.join("program.rkt"), program.text).map_err(|e| e.to_string())
 }

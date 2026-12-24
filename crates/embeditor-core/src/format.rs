@@ -10,6 +10,7 @@
 //! snips/10C204/text.txt     a box is a document itself, so this repeats
 //! snips/10C204/snips/F71D8/...
 //! view.html                 read-only rendering; ignored when loading
+//! embeditor-images.rkt      if needed; see [`crate::racket`]
 //! ```
 //!
 //! [`crate::folder`] keeps the same files unpacked, for version control.
@@ -26,6 +27,7 @@ use zip::{CompressionMethod, ZipArchive, ZipWriter};
 
 use crate::document::{Document, Entry, clean_name, parse_folder_name};
 use crate::embed::{EmbedId, EmbedRegistry};
+use crate::racket::{HELPER, HELPER_FILE, helper_place};
 
 const FORMAT: &str = "embeditor";
 const VERSION: u32 = 1;
@@ -190,6 +192,9 @@ pub(crate) fn all_files(doc: &Document) -> Files {
         serde_json::to_vec_pretty(&header).expect("serializes"),
     );
     files.insert(VIEW_FILE.into(), crate::html::page(doc).into_bytes());
+    if helper_place(doc).is_some() {
+        files.insert(HELPER_FILE.into(), HELPER.into());
+    }
     files
 }
 

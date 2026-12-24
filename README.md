@@ -44,7 +44,10 @@ into a folder for each:
 cargo run --release -p embeditor-wxme -- -o converted/ homework/
 ```
 
-Add `--zip` for zips instead. The originals are never changed.
+Add `--zip` for zips instead, or `--program` to also put a `program.rkt` in each
+folder, which Racket can run. It isn't updated if you edit the document later,
+and any other files the program requires must be copied there. The originals are
+never changed.
 
 | In DrRacket | Here |
 |---|---|
@@ -56,9 +59,13 @@ Add `--zip` for zips instead. The originals are never changed.
 | Anything else | Kept as it was in the file, and shown only as a label |
 
 Fonts and colors are dropped. Very old files (before version 8 of WXME) must
-first be opened and saved in a current DrRacket. Exporting to Racket rebuilds
-`2htdp/image` images exactly, but the code for that works in `#lang racket`, not
-in the teaching languages. There's no way to convert back to WXME.
+first be opened and saved in a current DrRacket. There's no way to convert back
+to WXME.
+
+An exported program loads its images with `embeditor-images.rkt`, which is saved
+with the document. Those made with `2htdp/image` are rebuilt exactly, so tests
+like `check-expect` treat them as they did the originals. This works in
+`#lang racket` and the teaching languages.
 
 ## Use it in a Dioxus app
 
@@ -120,8 +127,8 @@ supply their own views or registries to the component.
 
 - Syntax highlighting, bracket matching, and language-aware indentation.
 - Making comment boxes in the editor. They only come from converted files.
-- Exporting SVG images in a way Racket can load. `bitmap/file` can't, and gives
-  a tiny blank image.
+- Exporting SVG images in a way Racket can load. For now, an exported program
+  that has one stops with an error.
 - Naming boxes from the editor. For now, rename the box's folder.
 - A way to embed the editor in pages not written with Dioxus.
 - Drawing only the visible lines; every line is in the page now, so files of

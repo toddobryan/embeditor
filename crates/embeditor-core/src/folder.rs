@@ -3,7 +3,7 @@
 //! from the loaded document whenever one is needed.
 //!
 //! The folder may hold other files too. We own only `embeditor.json`,
-//! `text.txt`, `view.html`, and the folders in `snips` whose names start with
+//! `text.txt`, `view.html`, `embeditor-images.rkt`, and the folders in `snips` whose names start with
 //! a snip's number.
 //!
 //! Symbolic links among our files are refused: following one could read or
@@ -19,6 +19,7 @@ use crate::embed::{Embed, EmbedId, EmbedRegistry};
 use crate::format::{
     Files, FormatError, HEADER_FILE, MAX_BYTES, VIEW_FILE, all_files, check_name, load_files,
 };
+use crate::racket::HELPER_FILE;
 
 /// Is there a document in this folder?
 pub fn is_document(dir: &Path) -> bool {
@@ -125,7 +126,7 @@ pub fn load(dir: &Path, registry: &EmbedRegistry) -> Result<Document, FormatErro
 /// view.
 fn our_files(dir: &Path) -> Result<Vec<String>, FormatError> {
     let mut out = Vec::new();
-    for name in [HEADER_FILE, "text.txt"] {
+    for name in [HEADER_FILE, "text.txt", HELPER_FILE] {
         if regular(&dir.join(name), name)?.is_some_and(|t| t.is_file()) {
             out.push(name.to_owned());
         }

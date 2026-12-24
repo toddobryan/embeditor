@@ -135,10 +135,20 @@ impl Embed for Image {
     }
     fn to_plain_text(&self, ctx: &ExportCtx) -> Result<String, String> {
         let dir = ctx.files.as_ref().ok_or("there is no file to refer to")?;
+        let is_drawing = self.extra.contains_key(Self::RACKET_DRAWING);
+        if let Some(name) = ctx.helper.as_ref().and_then(|root| dir.strip_prefix(root)) {
+            let file = if is_drawing {
+                Self::RACKET_DRAWING
+            } else {
+                self.file_name()
+            };
+            let p = string_literal(&format!("{name}{file}"));
+            return Ok(format!("(embeditor-image {p})"));
+        }
         let p = string_literal(&format!("{dir}{}", self.file_name()));
         match ctx.language.as_str() {
             // The image itself, which a picture of it might not equal.
-            "racket" if self.extra.contains_key(Self::RACKET_DRAWING) => {
+            "racket" if is_drawing => {
                 let p = string_literal(&format!("{dir}{}", Self::RACKET_DRAWING));
                 Ok(format!(
                     "((dynamic-require 'mrlib/image-core 'snipclass-bytes->image) \

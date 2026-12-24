@@ -182,6 +182,30 @@ fn the_command() {
     // It won't overwrite that, but a zip is something else.
     assert!(!run(&[]).status.success());
     assert!(run(&["--zip"]).status.success());
+    assert!(!out.join("unit 1/boxes/program.rkt").exists());
     let zip = std::fs::read(out.join("unit 1/boxes.zip")).unwrap();
     load(&zip, &EmbedRegistry::with_builtins()).unwrap();
+}
+
+#[test]
+fn the_command_makes_programs() {
+    let tmp = tempfile::tempdir().unwrap();
+    let run = |name: &str, sample: &[u8]| {
+        std::fs::write(tmp.path().join(name), sample).unwrap();
+        let mut command = Command::new(env!("CARGO_BIN_EXE_embeditor-convert"));
+        command.arg("--program").arg(tmp.path().join(name));
+        let result = command.output().unwrap();
+        assert!(result.status.success(), "{result:?}");
+        String::from_utf8(result.stdout).unwrap()
+    };
+    run("drawings.rkt", DRAWINGS);
+    let dir = tmp.path().join("drawings");
+    let program = std::fs::read_to_string(dir.join("program.rkt")).unwrap();
+    assert!(program.starts_with("#lang racket (require \"embeditor-images.rkt\")\n"));
+    assert_eq!(program.matches("(embeditor-image \"snips/").count(), 36);
+    assert!(dir.join("embeditor-images.rkt").exists());
+
+    // An XML box can't be exported, but the rest is still converted.
+    assert!(run("boxes.rkt", BOXES).contains("there's no program.rkt"));
+    assert!(tmp.path().join("boxes/text.txt").exists());
 }

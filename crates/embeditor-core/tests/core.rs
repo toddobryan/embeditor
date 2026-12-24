@@ -312,3 +312,54 @@ fn two_folders_for_one_snip_are_refused() {
     // Not a snip: it has no snip.json.
     assert_eq!(folders(&load("snips/F0000-dog/x").unwrap()), ["F0000-cat"]);
 }
+
+/// Racket needs a helper file to load some images.
+#[test]
+fn racket_programs_load_images() {
+    let exported = |start: &str| {
+        let mut doc = Document::from_plain_text(&format!("{start}\n(f )"));
+        let at = doc.len_chars() - 1;
+        let id = doc.insert_embed(at, img()).unwrap();
+        let has_helper = archive_files(&doc)
+            .unwrap()
+            .contains_key("embeditor-images.rkt");
+        let out = export(&doc, &ExportCtx::new("racket")).unwrap();
+        let hex = id.hex();
+        (out.text.replace(&*hex, "ID"), has_helper, out.map, at)
+    };
+    let require = " (require \"embeditor-images.rkt\")";
+    let call = "(f (embeditor-image \"snips/ID/image.png\"))";
+    for (before, after) in [
+        ("#lang htdp/bsl", ""),
+        ("; λ\n\n#lang  racket", " ; why"),
+        (
+            "#reader(lib \"htdp-beginner-reader.ss\" \"lang\")((modname a))",
+            "",
+        ),
+    ] {
+        let (text, has_helper, map, at) = exported(&format!("{before}{after}"));
+        assert_eq!(text, format!("{before}{require}{after}\n{call}"));
+        assert!(has_helper);
+        // The positions of other things still correspond.
+        let place = before.chars().count();
+        assert_eq!(map.to_source(place + 3), place);
+        assert_eq!(map.to_output(at - 1).start, at - 1 + require.len());
+        assert_eq!(map.to_source(at - 1 + require.len()), at - 1);
+    }
+    for start in ["#lang scribble/base", "(module a racket)", ""] {
+        let (text, has_helper, ..) = exported(start);
+        assert_eq!(
+            text,
+            format!("{start}\n(f (bitmap/file \"snips/ID/image.png\"))")
+        );
+        assert!(!has_helper);
+    }
+}
+
+#[test]
+fn other_languages_have_no_helper() {
+    let mut doc = Document::from_plain_text("#lang racket\n");
+    doc.insert_embed(13, img()).unwrap();
+    let out = export(&doc, &ExportCtx::new("python")).unwrap();
+    assert!(out.text.starts_with("#lang racket\nload_image("));
+}

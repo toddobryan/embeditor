@@ -10,6 +10,7 @@ use thiserror::Error;
 
 use crate::document::Document;
 use crate::embed::EmbedId;
+use crate::racket::{HELPER_FILE, helper_place};
 
 /// What the export is for. Embeds use this to pick their projection.
 #[derive(Clone, Debug)]
@@ -20,6 +21,8 @@ pub struct ExportCtx {
     /// `/`, as in a saved archive. When passed to an embed, it's the embed's
     /// own folder. `None` if there are no files to refer to.
     pub files: Option<String>,
+    /// If the program can use [`HELPER_FILE`], the folder with that file.
+    pub(crate) helper: Option<String>,
 }
 
 impl ExportCtx {
@@ -27,6 +30,7 @@ impl ExportCtx {
         Self {
             language: language.into(),
             files: Some(String::new()),
+            helper: None,
         }
     }
 
@@ -44,6 +48,7 @@ impl ExportCtx {
                 .files
                 .as_ref()
                 .map(|dir| format!("{dir}snips/{}/", doc.folder_name(id))),
+            helper: self.helper.clone(),
         }
     }
 }
@@ -127,7 +132,23 @@ pub fn export(doc: &Document, ctx: &ExportCtx) -> Result<Exported, ExportError> 
     let mut map = SourceMap::default();
     let mut run = 0; // length of the current verbatim run, in chars
 
-    for c in doc.text().chars() {
+    let mut ctx = ctx.clone();
+    let mut helper = None;
+    if ctx.language == "racket"
+        && ctx.helper.is_none()
+        && let (Some(dir), Some(at)) = (&ctx.files, helper_place(doc))
+    {
+        helper = Some((at, format!(" (require \"{dir}{HELPER_FILE}\")")));
+        ctx.helper = Some(dir.clone());
+    }
+
+    for (i, c) in doc.text().chars().enumerate() {
+        if let Some((_, require)) = helper.take_if(|(at, _)| *at == i) {
+            map.push(run, run, false);
+            run = 0;
+            map.push(0, require.chars().count(), true);
+            text.push_str(&require);
+        }
         let Some(id) = EmbedId::from_char(c) else {
             text.push(c);
             run += 1;

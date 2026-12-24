@@ -41,6 +41,10 @@ Proposed by Claude and built, but not specifically confirmed:
 - Exporting a box gives the code inside it. The demo's language is Racket.
 - Images made with `2htdp/image` are converted to SVG with Racket's description
   kept beside it. Racket can't load SVG, so its export uses the description.
+- Exported Racket programs load images through `embeditor-images.rkt`, a
+  generated file saved with the document (`racket.rs`), because the teaching
+  languages can't call what's needed. It's required on the `#lang` line, so that
+  line numbers in Racket's errors still match the editor's.
 
 Open:
 - The file extension. `.emb` is out: Wilcom embroidery software uses it.
@@ -94,6 +98,11 @@ reference for the format. Only conversion to our format is planned.
 Racket's own pictures of the drawings to compare with ours: on 2026-12-23 the
 shapes matched to within a few edge pixels, and text only roughly, since fonts
 differ. A real assignment's 27 images came back equal, by Racket's `equal?`.
+
+Teaching-language tests only run with `raco test program.rkt`, not `racket`. On
+2026-12-23, exported programs in all five languages passed right answers and
+failed wrong ones, and two of Racket's own test programs (140 tests) gave the
+same counts before and after converting.
 
 A converted file must never be saved over the original: on the desktop, it
 opens with no place to save, so Save asks for a folder.

@@ -8,6 +8,7 @@
 //! - [`folder`]: the same files unpacked in a folder, for version control.
 //! - [`html`]: the read-only page included in that zip.
 //! - [`export`]: projection to plain source for external tools, with a source map.
+//! - [`racket`]: loading images in exported Racket programs.
 //! - [`builtin`]: built-in embed kinds, including the nested editor box.
 //! - [`editor`]: selection, movement, editing commands and undo over a tree of documents.
 //!
@@ -22,6 +23,7 @@ pub mod export;
 pub mod folder;
 pub mod format;
 pub mod html;
+pub mod racket;
 
 pub use document::{DocError, Document, Fragment};
 pub use editor::{Clip, Editor, Path, Pos, Selection};

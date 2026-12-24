@@ -25,6 +25,7 @@ snips/10C204/snip.json
 snips/10C204/text.txt          a box's text
 snips/10C204/snips/F71D8/...   a snip inside that box
 view.html                      a read-only rendering
+embeditor-images.rkt           in some Racket programs, a helper for loading images
 ```
 
 **`text.txt`** is UTF-8. Each snip is a single character from Unicode's
@@ -51,6 +52,10 @@ that doesn't know a kind must keep its `data` and files unchanged when saving.
 
 **`view.html`** is regenerated on each save and ignored on loading. It links
 to the images beside it, so unpack the zip before opening it.
+
+**`embeditor-images.rkt`** is also regenerated and ignored. It's present if the
+text is a Racket program with images, in a language that can use it. Programs
+exported from the document require it, and it finds the images beside it.
 
 Files not described here are ignored. A program that reads a `version` it
 doesn't know should refuse the file.
