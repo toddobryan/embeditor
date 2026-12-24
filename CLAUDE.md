@@ -10,13 +10,16 @@ crate layout, and `FORMAT.md` for the file format.
 cargo test -p embeditor-core
 cargo clippy --workspace --all-targets --target wasm32-unknown-unknown
 cargo fmt --all
-cd crates/demo && trunk serve          # http://localhost:8087
+cd crates/demo-dioxus && dx serve --platform web       # or --platform desktop
+cd crates/demo && trunk serve          # the old Leptos demo, port 8087
 ```
 
 ## Decisions
 
 Made by the maintainer:
-- Leptos for the interface.
+- Dioxus for the interface, in the browser and (with Dioxus desktop, not Tauri)
+  in a native window. The port from Leptos is under way:
+  `embeditor-leptos` and `demo` go once `embeditor-dioxus` does all they do.
 - The file is a zip: the text with one private-use character per snip, plus the
   files each snip needs, unencoded. Its contents should be readable without the
   editor, and the format published so others can write handlers.
@@ -35,8 +38,7 @@ Proposed by Claude and built, but not specifically confirmed:
 - Names are limited to ASCII letters, digits, `_`, and `-`.
 - Documents without snips are saved as plain text.
 - `view.html` links to the images beside it, so the zip must be unpacked first.
-- Tauri for the desktop app (not started). It would open and save folders; the
-  web version would use zips.
+- The desktop app would open and save folders; the web version would use zips.
 - Exporting a box gives the code inside it. The demo's language is Racket.
 
 Open:
@@ -51,7 +53,26 @@ Open:
 a winit + Parley + Vello front end. The copies have diverged (nesting, undo, zip
 format). Don't change `eddy` from here.
 
+## The Dioxus version
+
+- **Same code on both platforms**, so no `web-sys`: on the desktop, Rust runs
+  outside the page. What must happen in the page is in `page.js`, which talks to
+  Rust through `eval`. Rust can't answer page events in time, so `page.js`
+  decides alone whether to cancel them.
+- **All input goes through one ordered queue.** Jobs that measure the page wait
+  until `data-ack` shows that Rust has handled everything sent before.
+- **The selection reaches the page as attributes** of `.em-content`, in the same
+  update as the text. A `MutationObserver` then draws the caret.
+- **Speed** (optimized, this Linux machine, 2026-12-23): Rust's reply takes about
+  1 ms on the desktop, 4 ms with 2,000 lines. Desktop updates are then applied at
+  the next screen refresh.
+- **Not ported yet:** copying, pasting snips and images, inserting images, and
+  opening and saving. Pasting plain text works.
+
 ## Things to know
+
+Those about Leptos and `geometry.rs` apply only to the old version.
+
 
 - **Read memos; don't just track them.** In Leptos, a memo that is only
   `.track()`ed never runs, so its dependents never update. Use `.get()`.
@@ -77,5 +98,5 @@ by hand, as do Firefox and Safari.
 ## Next
 
 The desktop app was recommended next, since it makes the Git folders usable from
-the editor; syntax highlighting was the alternative. Not decided. The
-README lists everything not done.
+the editor. It now comes after the rest of the Dioxus port. The README, which still
+describes the Leptos version, lists everything not done.

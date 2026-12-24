@@ -1,6 +1,12 @@
 [workspace]
 resolver = "3"
-members = ["crates/embeditor-core", "crates/embeditor-leptos", "crates/demo"]
+members = [
+    "crates/embeditor-core",
+    "crates/embeditor-dioxus",
+    "crates/demo-dioxus",
+    "crates/embeditor-leptos",
+    "crates/demo",
+]
 
 [workspace.package]
 edition = "2024"
@@ -8,7 +14,9 @@ version = "0.1.0"
 
 [workspace.dependencies]
 embeditor-core = { path = "crates/embeditor-core" }
+embeditor-dioxus = { path = "crates/embeditor-dioxus" }
 embeditor-leptos = { path = "crates/embeditor-leptos" }
+dioxus = { version = "0.7.10", default-features = false }
 leptos = { version = "0.8", features = ["csr"] }
 
 [profile.release]

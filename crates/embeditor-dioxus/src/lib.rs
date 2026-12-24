@@ -1,0 +1,94 @@
+//! An editor component for [`embeditor_core`] documents, for the web and for
+//! desktop apps.
+//!
+//! On the desktop this code runs outside the page, and can neither read
+//! layout nor answer the page's events in time. So the work is split:
+//!
+//! - `page.js` runs in the page. It takes input through one hidden textarea,
+//!   turns it into [`command`]s, and draws the caret and selection.
+//! - Everything else is here: commands change the [`Editor`], and Dioxus
+//!   redraws the lines that changed.
+//!
+//! The selection reaches the page as attributes of `.em-content`, in the same
+//! update as the lines it refers to, so the page never sees one without the
+//! other.
+
+mod command;
+mod view;
+
+use std::sync::atomic::{AtomicU64, Ordering};
+
+use dioxus::prelude::*;
+use embeditor_core::{Editor, Pos};
+
+pub use embeditor_core as core;
+
+/// Styles for the component. [`EditorView`] includes them itself.
+pub const STYLE: &str = include_str!("style.css");
+
+const PAGE_JS: &str = include_str!("page.js");
+
+/// A position as `page.js` reads it.
+fn line_col(ed: &Editor, pos: &Pos) -> String {
+    let text = ed.current().text();
+    let line = text.char_to_line(pos.at);
+    format!("{line}:{}", pos.at - text.line_to_char(line))
+}
+
+#[component]
+pub fn EditorView(
+    /// Read it to follow changes, write to it to run commands.
+    editor: Signal<Editor>,
+    /// Accessible name.
+    #[props(default = "Code editor".into())]
+    label: String,
+) -> Element {
+    let id = use_hook(|| {
+        static NEXT: AtomicU64 = AtomicU64::new(0);
+        format!("embeditor-{}", NEXT.fetch_add(1, Ordering::Relaxed))
+    });
+    let ack = use_signal(|| 0);
+
+    let mut page = use_signal(|| None::<document::Eval>);
+    let target = id.clone();
+    use_effect(move || {
+        let eval = document::eval(PAGE_JS);
+        if let Err(e) = eval.send(&target) {
+            error!("can't start the editor: {e}");
+        }
+        page.set(Some(eval));
+        spawn(command::follow(eval, editor, ack));
+    });
+    use_drop(move || {
+        if let Some(page) = *page.peek() {
+            // Any message makes the script finish.
+            let _ = page.send(());
+        }
+    });
+
+    let ed = editor.read();
+    let sel = ed.selection();
+    rsx! {
+        div { id, class: "em-scroll",
+            style { "{STYLE}" }
+            div {
+                class: "em-content",
+                "data-path": view::path_key(&sel.path),
+                "data-anchor": line_col(&ed, &sel.anchor_pos()),
+                "data-head": line_col(&ed, &sel.head_pos()),
+                "data-ack": ack(),
+                view::DocView { editor, path: vec![] }
+                // Filled in by page.js.
+                div { class: "em-overlay" }
+                textarea {
+                    class: "em-input",
+                    aria_label: label,
+                    autocapitalize: "off",
+                    autocomplete: "off",
+                    spellcheck: false,
+                    rows: 1,
+                }
+            }
+        }
+    }
+}

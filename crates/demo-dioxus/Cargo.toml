@@ -1,0 +1,13 @@
+[package]
+name = "embeditor-demo-dioxus"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+embeditor-core.workspace = true
+embeditor-dioxus.workspace = true
+dioxus = "0.7.10"
+
+[features]
+web = ["dioxus/web"]
+desktop = ["dioxus/desktop"]
