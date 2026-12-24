@@ -75,6 +75,10 @@ format). Don't change `eddy` from here.
 - **Desktop saving** (`demo/src/folder.rs`): a source file opened on its
   own is never turned into a zip; once it has snips, Save asks for a folder.
   *Save as* only accepts an empty folder.
+- **Unsaved changes** (`demo/src/files.rs`): `Editor::is_modified` compares the
+  undo history with where it was when saved. Dioxus can't refuse to close a
+  window, so with unsaved changes it's hidden and at once shown again, and a
+  dialog asks. In a browser, `beforeunload` makes the browser ask.
 
 ## Things to know
 
@@ -93,8 +97,9 @@ The core and the demo's saving have tests, including random edits fully undone
 and redone. The interface has none in the repo, but was checked on 2026-12-23 on
 Linux with temporary scripts, using real keys and clipboard, in Chrome, Firefox,
 and the desktop app. (Firefox's headless clipboard drops our format; a real
-window doesn't.) The desktop app was run on a separate display with Xephyr, so
-that tests can't type into other windows.
+window doesn't, but needs a real click first to get the focus.) The desktop app
+was run on a separate display with Xephyr, so that tests can't type into other
+windows.
 
 Not yet tried: the desktop's file dialogs, input methods, Safari, Windows, and
 macOS. Older Linux computers are the main target, so speed matters: with 2,000
@@ -102,6 +107,5 @@ lines and a processor slowed 6 times, a letter took 60 ms to appear in Chrome.
 
 ## Next
 
-Not decided. Candidates: a warning about unsaved changes, which matters now that
-the desktop app edits real files; drawing only the visible lines; syntax
-highlighting. The README lists everything not done.
+Not decided. Candidates: drawing only the visible lines, and syntax highlighting.
+The README lists everything not done.

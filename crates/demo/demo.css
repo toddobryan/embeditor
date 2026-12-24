@@ -20,3 +20,7 @@ pre {
 }
 pre.error { color: light-dark(#a3271b, #ff9d8f); white-space: pre-wrap; }
 @media (max-width: 640px) { .panes { grid-template-columns: 1fr; } }
+dialog { padding: 18px 22px; border: 1px solid var(--line); border-radius: 10px; }
+dialog p { margin: 0 0 10px; }
+#unsaved-question { font-weight: 600; }
+dialog::backdrop { background: rgb(0 0 0 / 0.35); }

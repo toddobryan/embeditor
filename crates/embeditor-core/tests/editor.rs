@@ -277,6 +277,31 @@ fn images_copy_as_a_placeholder_in_plain_text() {
     assert_eq!(ed.copy(&ctx()).unwrap().plain, "\u{FFFC}");
 }
 
+#[test]
+fn undoing_to_the_saved_document_counts_as_unmodified() {
+    let mut ed = Editor::new(Document::from_plain_text("x"));
+    assert!(!ed.is_modified());
+    ed.type_text("a");
+    assert!(ed.is_modified());
+    ed.mark_saved();
+    assert!(!ed.is_modified());
+    ed.type_text("b"); // mustn't join the step before it
+    assert!(ed.is_modified());
+    ed.undo();
+    assert!(!ed.is_modified());
+    ed.undo();
+    assert!(ed.is_modified());
+    ed.redo();
+    assert!(!ed.is_modified());
+
+    // As many steps as when saved, but different ones.
+    ed.undo();
+    ed.type_text("c");
+    assert!(ed.is_modified());
+    ed.mark_saved();
+    assert!(!ed.is_modified());
+}
+
 /// Random editing, then undo everything and redo everything.
 #[test]
 fn undo_and_redo_restore_every_state() {
@@ -290,6 +315,7 @@ fn undo_and_redo_restore_every_state() {
     for _ in 0..50 {
         let mut ed = Editor::new(Document::from_plain_text("one two\nthree\n"));
         let start = save(ed.root());
+        let mut saved = start.clone();
         for _ in 0..120 {
             let extend = rand(3) == 0;
             match rand(14) {
@@ -312,6 +338,11 @@ fn undo_and_redo_restore_every_state() {
                 12 => ed.undo(),
                 _ => drop(ed.exit_box()),
             }
+            if rand(15) == 0 {
+                ed.mark_saved();
+                saved = save(ed.root());
+            }
+            assert!(ed.is_modified() || save(ed.root()) == saved);
         }
         let end = save(ed.root());
         while ed.can_undo() {

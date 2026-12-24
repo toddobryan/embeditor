@@ -106,6 +106,10 @@ pub struct Editor {
     redo: Vec<Step>,
     /// Whether the next edit may join the last undo step.
     open: bool,
+    /// How many undo steps led to the saved document.
+    saved_at: usize,
+    /// The saved document can't be reached by undoing or redoing any more.
+    saved_lost: bool,
     revision: u64,
     generation: u64,
 }
@@ -146,6 +150,20 @@ impl Editor {
     /// the selection moves.
     pub fn revision(&self) -> u64 {
         self.revision
+    }
+
+    /// Whether the document differs from when it was opened or last saved.
+    /// Undoing back to that point counts as unmodified.
+    pub fn is_modified(&self) -> bool {
+        self.saved_lost || self.undo.len() != self.saved_at
+    }
+
+    /// The document as it is now has been saved.
+    pub fn mark_saved(&mut self) {
+        self.saved_at = self.undo.len();
+        self.saved_lost = false;
+        // Typing on must start a new step, or it would seem to be saved.
+        self.open = false;
     }
 
     pub fn doc_at(&self, path: &[EmbedId]) -> Option<&Document> {
@@ -505,6 +523,8 @@ impl Editor {
         let before = std::mem::replace(&mut self.sel, Selection::caret(Pos::new(path, at)));
         let after = self.sel.clone();
 
+        // If the saved document was ahead, among the steps to redo, it's gone.
+        self.saved_lost |= self.undo.len() < self.saved_at;
         self.redo.clear();
         self.revision += 1;
         match self.undo.last_mut() {

@@ -18,7 +18,8 @@ dx serve --platform desktop
 ```
 
 The web version opens and saves plain text files and zips. The desktop version
-opens those too, and keeps documents as folders, which suit Git.
+opens those too, and keeps documents as folders, which suit Git. Both ask before
+discarding unsaved changes.
 
 | Key | Action |
 |---|---|
@@ -91,7 +92,6 @@ supply their own views or registries to the component.
 ## Not done yet
 
 - Syntax highlighting, bracket matching, and language-aware indentation.
-- Warning about unsaved changes.
 - Naming boxes from the editor. For now, rename the box's folder.
 - A way to embed the editor in pages not written with Dioxus.
 - Drawing only the visible lines; every line is in the page now, so files of
