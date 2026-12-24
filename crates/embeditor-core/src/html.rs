@@ -47,12 +47,14 @@ pub(crate) fn page(doc: &Document) -> String {
 body {{ margin: 24px; font: 15px/1.5 ui-monospace, Menlo, Consolas, "DejaVu Sans Mono", monospace; }}
 .doc {{ white-space: pre; tab-size: 4; }}
 .box, .text, .unknown {{
-  display: inline-block; vertical-align: middle; margin: 2px; padding: 1px 6px;
+  display: inline-block; vertical-align: baseline; margin: 2px; padding: 1px 6px;
   border: 1px solid #7b8cab; border-radius: 4px;
 }}
+/* Shows a last line that is empty. */
+.box::after {{ content: "\200b"; }}
 .text {{ font-family: system-ui, sans-serif; }}
 .unknown {{ border-style: dashed; }}
-img {{ vertical-align: middle; margin: 0 2px; }}
+img {{ vertical-align: text-bottom; margin: 0 2px; }}
 </style>
 <div class="doc">{}</div>
 </html>

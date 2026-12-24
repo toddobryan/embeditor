@@ -36,17 +36,23 @@
   touch-action: pan-x pan-y;
 }
 .em-line { white-space: pre; min-height: 1.5em; tab-size: 4; }
+/* Gives empty lines a baseline, which boxes are aligned by. */
+.em-line::before { content: "\200b"; }
 .em-content > .em-doc { counter-reset: em-line; }
-.em-content > .em-doc > .em-line { position: relative; counter-increment: em-line; }
+.em-content > .em-doc > .em-line { counter-increment: em-line; }
+/* In the line, to share the text's baseline, but taking up no width. */
 .em-content > .em-doc > .em-line::before {
   content: counter(em-line);
-  position: absolute;
-  right: calc(100% + 14px);
-  top: 50%;
-  transform: translateY(-50%);
+  display: inline-block;
+  width: 6ch;
+  margin: 0 14px 0 calc(-6ch - 14px);
+  text-align: right;
   color: var(--em-muted);
 }
-.em-embed { display: inline-block; vertical-align: middle; margin: 0 2px; }
+/* The last line of a box is level with the text around the box. */
+.em-embed { display: inline-block; vertical-align: baseline; margin: 0 2px; }
+/* Tall images extend above the text but not below it. */
+.em-image { vertical-align: text-bottom; }
 .em-box {
   padding: 1px 6px;
   margin-block: 2px;
