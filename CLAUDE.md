@@ -177,6 +177,12 @@ clipboard, but they can read HTML, so the WXME would go inside that.
   can still be pasted anywhere.
 - In the editor: on pasting, `page.js` would look for `data-wxme` in the HTML, and
   the demo would convert it with `embeditor-wxme`.
+- When text pasted in a browser seems to have lost its images, the editor should
+  mention the script, so that students know to use it (the maintainer's idea).
+  The sign is a paste that's only a dot, or a dot where the maintainer's students
+  wouldn't write one: anywhere but in a number or a string. Claude suggests also
+  allowing dots in comments, which end sentences, and `...`, which templates use.
+  The text should still be pasted, and nothing said if `data-wxme` is there.
 - Tried on 2026-12-24 on Linux: a program's 1.49 MB of WXME reached a page
   unchanged in Chrome and Firefox. Not tried: Safari, and Windows and macOS,
   which have other names for the HTML format.
