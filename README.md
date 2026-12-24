@@ -2,17 +2,23 @@
 
 A code editor whose text can contain *snips*, in the manner of DrRacket:
 images, and boxes that hold more code, nested as deep as you like. It's
-written in Rust, with a Leptos interface that compiles to WASM.
+written in Rust with [Dioxus](https://dioxuslabs.com), and the same code runs
+in a web page and in a desktop app.
 
 This is a prototype.
 
 ## Try it
 
+You need the Dioxus command-line tool, `dx`, version 0.7.
+
 ```bash
-cd crates/demo && trunk serve --open
+cd crates/demo
+dx serve --platform web
+dx serve --platform desktop
 ```
 
-Run the core's tests with `cargo test -p embeditor-core`.
+The web version opens and saves plain text files and zips. The desktop version
+opens those too, and keeps documents as folders, which suit Git.
 
 | Key | Action |
 |---|---|
@@ -21,17 +27,33 @@ Run the core's tests with `cargo test -p embeditor-core`.
 | Escape | Leave the current box. In the outermost document, let the next Tab leave the editor |
 | Backspace in an empty box | Remove the box |
 | Ctrl+A | Select the box's contents, then the enclosing document |
+| Ctrl+C, Ctrl+X, Ctrl+V | Copy, cut, paste. Other programs get plain code. You can paste images |
 | Ctrl+Z, Ctrl+Shift+Z or Ctrl+Y | Undo, redo |
 
-You can paste images. *Insert box* puts the selection inside the new box.
+On a Mac, use Command instead of Ctrl. *Insert box* puts the selection inside
+the new box.
+
+## Use it in a Dioxus app
+
+```rust
+let editor = use_signal(|| Editor::new(Document::from_plain_text("(+ 1 2)")));
+rsx! {
+    EditorView { editor, language: "racket" }
+}
+```
+
+Read the signal to follow changes, and write to it to run commands such as
+`undo`. The component fills its container, so give that a height. `language`
+decides what images and other snips become when code is copied to another
+program.
 
 ## Layout
 
 | Crate | Contents |
 |---|---|
 | `embeditor-core` | Documents, editing, undo, files, and export. No interface code. |
-| `embeditor-leptos` | The `<EditorView/>` component. |
-| `demo` | A page showing the editor, the exported source, and the saved file's contents. |
+| `embeditor-dioxus` | The `EditorView` component. |
+| `demo` | An app showing the editor, the exported source, and the saved file's contents. |
 
 `embeditor-core` began as a copy of `eddy-core`, from the `eddy` project.
 
@@ -47,6 +69,10 @@ You can paste images. *Insert box* puts the selection inside the new box.
   that undo can bring them back under the same id.
 - **The browser never edits the page.** One hidden textarea takes all input,
   and we draw the caret and selection.
+- **Rust holds the document; a script handles the page.** In a desktop app,
+  Rust runs outside the page and can't measure it. So `page.js` takes input,
+  measures text, and draws the caret, exchanging messages with Rust. The web
+  version works the same way.
 - **Files** are plain text, or a zip when there are snips. The same contents
   can be kept as a folder for Git. See [FORMAT.md](FORMAT.md).
 
@@ -59,15 +85,17 @@ cargo run -p embeditor-core --example convert -- program.zip program/
 ## Adding a kind of snip
 
 Implement `Embed`, register a loader in `EmbedRegistry`, and add a case to
-`embed_view` in `crates/embeditor-leptos/src/view.rs`. Host programs can't yet
+`EmbedView` in `crates/embeditor-dioxus/src/view.rs`. Host programs can't yet
 supply their own views or registries to the component.
 
 ## Not done yet
 
 - Syntax highlighting, bracket matching, and language-aware indentation.
-- A desktop app (Tauri), which would open and save folders. In the browser you
-  can only open and save zips and plain text.
-- A custom element for embedding in pages not written with Leptos.
-- Drawing only the visible lines; every line is in the page now, so very large
-  files will be slow.
+- Warning about unsaved changes.
+- Naming boxes from the editor. For now, rename the box's folder.
+- A way to embed the editor in pages not written with Dioxus.
+- Drawing only the visible lines; every line is in the page now, so files of
+  thousands of lines are slow on older computers.
 - Touch selection, screen reader support, line wrapping, and right-to-left text.
+- Testing on Windows, macOS, and Safari, and with input methods. So far it has
+  been tested on Linux, in Chrome, Firefox, and the desktop app.
