@@ -14,6 +14,7 @@
 //! other.
 
 mod command;
+mod fonts;
 mod image;
 mod view;
 
@@ -25,7 +26,7 @@ use embeditor_core::{Editor, ExportCtx, Pos};
 pub use embeditor_core as core;
 pub use image::insert_image_file;
 
-/// Styles for the component. [`EditorView`] includes them itself.
+/// Styles for the component. [`EditorView`] includes them itself, and the fonts.
 pub const STYLE: &str = include_str!("style.css");
 
 const PAGE_JS: &str = include_str!("page.js");
@@ -77,6 +78,7 @@ pub fn EditorView(
     let sel = ed.selection();
     rsx! {
         div { id, class: "em-scroll",
+            style { "{*fonts::FONT_FACES}" }
             style { "{STYLE}" }
             div {
                 class: "em-content",

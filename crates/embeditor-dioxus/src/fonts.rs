@@ -1,0 +1,25 @@
+//! The fonts for code, which are part of the program so that it looks the same
+//! on every computer. `fonts/make.py` makes them.
+
+use std::sync::LazyLock;
+
+use base64::Engine;
+use base64::prelude::BASE64_STANDARD;
+
+/// Defines the font families that `style.css` uses.
+pub(crate) static FONT_FACES: LazyLock<String> = LazyLock::new(|| {
+    let fonts: [(&str, &[u8]); 4] = [
+        ("code", include_bytes!("../fonts/code.woff2")),
+        ("symbols", include_bytes!("../fonts/symbols.woff2")),
+        ("sums", include_bytes!("../fonts/sums.woff2")),
+        ("narrow", include_bytes!("../fonts/narrow.woff2")),
+    ];
+    let face = |(name, bytes)| {
+        let data = BASE64_STANDARD.encode(bytes);
+        format!(
+            "@font-face {{ font-family: \"embeditor {name}\"; \
+             src: url(data:font/woff2;base64,{data}) format(\"woff2\"); }}\n"
+        )
+    };
+    fonts.into_iter().map(face).collect()
+});

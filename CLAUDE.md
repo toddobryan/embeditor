@@ -36,6 +36,12 @@ Made by the maintainer:
   branches would conflict in it, and the file would no longer be just the text.
   Images are named after their files. Boxes can only be named by renaming the
   folder so far; a command for it would need to be undoable.
+- The font for code is Google Sans Code, with Noto Sans Mono for Greek and symbols,
+  which it lacks. `∑∏∫` are from Roboto Mono. Symbols that Noto makes two columns
+  wide, like `∅` and `⇔`, are from DejaVu Sans Mono, where they're one; the 25
+  that DejaVu lacks are still wide. All are part of the program (63 KB,
+  `fonts/make.py`), so that it looks the same everywhere.
+  `view.html` uses the reader's own font, to keep saved documents small.
 
 Proposed by Claude and built, but not specifically confirmed:
 - Each snip has a folder, not a single file.

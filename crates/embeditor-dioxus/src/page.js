@@ -278,6 +278,7 @@ changes.observe(root, { childList: true, characterData: true, subtree: true });
 // Fonts can load late, or change size.
 const resizes = new ResizeObserver(draw);
 resizes.observe(root);
+document.fonts.addEventListener("loadingdone", draw);
 update();
 
 // ---- input ----
@@ -507,4 +508,5 @@ for (;;) {
 }
 changes.disconnect();
 resizes.disconnect();
+document.fonts.removeEventListener("loadingdone", draw);
 images.forEach((url) => URL.revokeObjectURL(url));

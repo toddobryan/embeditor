@@ -144,6 +144,11 @@ Licensed under either of
 
 at your option.
 
+The fonts in `crates/embeditor-dioxus/fonts` are parts of Google Sans Code, Noto
+Sans Mono, and Roboto Mono, under the SIL Open Font License 1.1, and of DejaVu
+Sans Mono, under the Bitstream Vera and Arev licenses. The license and copyright
+of each are beside it.
+
 Unless you explicitly state otherwise, any contribution intentionally submitted
 for inclusion in this work by you, as defined in the Apache-2.0 license, shall
 be dual licensed as above, without any additional terms or conditions.
