@@ -3,7 +3,7 @@
 //! ```text
 //! .em-doc[data-path]          one per document, root or nested
 //!   .em-line                  one per line, in order
-//!     .em-text                a run of text
+//!     .em-text                a run of text, in one color
 //!     .em-embed[data-embed]   an embed; a nested box contains an .em-doc
 //! ```
 //!
@@ -12,9 +12,11 @@
 //! the box's own lines are redrawn.
 
 use std::collections::HashMap;
+use std::rc::Rc;
 
 use dioxus::prelude::*;
 use embeditor_core::builtin::{Comment, Image, TextBlock};
+use embeditor_core::syntax::{Kind, Language};
 use embeditor_core::{Document, Editor, EmbedId, Path};
 
 use crate::image::Images;
@@ -32,26 +34,120 @@ pub fn parse_path_key(key: &str) -> Option<Path> {
         .collect()
 }
 
-/// Line texts, each with a key made of its text, its number among equal
-/// lines, and the generation (see [`Editor::generation`]). Inserting a line
-/// changes none of the others' keys, so they aren't redrawn.
-fn lines(doc: &Document, generation: u64) -> Vec<(String, String)> {
-    let mut seen = HashMap::<String, usize>::new();
-    doc.text()
-        .lines()
+/// How a run of text looks. `None` is for text that isn't in any color.
+type Style = Option<(Kind, bool)>;
+
+/// Part of a line, shown by one element.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Piece {
+    Text(Style),
+    Embed(EmbedId),
+}
+
+#[derive(Clone, Debug, PartialEq)]
+struct Line {
+    /// The line's text, its number among equal lines, and the generation (see
+    /// [`Editor::generation`]). Inserting a line changes none of the others'
+    /// keys, so they aren't redrawn.
+    key: String,
+    text: Rc<str>,
+    /// Each with its length in bytes. These can change without the key, as when
+    /// a comment starts above.
+    pieces: Rc<[(usize, Piece)]>,
+}
+
+fn lines(doc: &Document, generation: u64, language: Option<Language>) -> Vec<Line> {
+    let text = doc.text().to_string();
+    let tokens = language.map_or(vec![], |language| language.tokens(&text));
+    let mut tokens = tokens.iter().peekable();
+    let mut seen = HashMap::<&str, usize>::new();
+    let mut at = 0;
+    let mut pieces = Vec::new();
+    text.split('\n')
         .map(|line| {
-            let text = line.to_string();
-            let text = text.trim_end_matches(['\r', '\n']).to_owned();
-            let n = seen.entry(text.clone()).or_default();
+            let line = line.strip_suffix('\r').inspect(|_| at += 1).unwrap_or(line);
+            pieces.clear();
+            let mut blank = true;
+            for c in line.chars() {
+                while tokens.next_if(|token| token.range.end <= at).is_some() {}
+                let piece = EmbedId::from_char(c).map_or_else(
+                    || {
+                        let token = tokens.peek().filter(|token| token.range.start <= at);
+                        let style = token.map(|token| (token.kind, token.ignored));
+                        Piece::Text(style.filter(|&style| style != (Kind::Other, false)))
+                    },
+                    Piece::Embed,
+                );
+                add(&mut pieces, &mut blank, c, piece);
+                at += 1;
+            }
+            at += 1;
+            let n = seen.entry(line).or_default();
             *n += 1;
-            (format!("{generation}.{n}.{text}"), text)
+            Line {
+                key: format!("{generation}.{n}.{line}"),
+                text: line.into(),
+                pieces: pieces.as_slice().into(),
+            }
         })
         .collect()
 }
 
+/// Add a char, to the last piece if it can take it, to have fewer elements.
+/// White space looks the same in any color. `blank` is whether the last piece
+/// has only that.
+fn add(pieces: &mut Vec<(usize, Piece)>, blank: &mut bool, c: char, piece: Piece) {
+    let space = c.is_whitespace();
+    if let (Some((len, last @ Piece::Text(_))), Piece::Text(_)) = (pieces.last_mut(), piece) {
+        if *blank {
+            *last = piece;
+        }
+        if *last == piece || space {
+            *len += c.len_utf8();
+            *blank &= space;
+            return;
+        }
+    }
+    pieces.push((c.len_utf8(), piece));
+    *blank = space;
+}
+
+fn class(style: Style) -> &'static str {
+    let Some((kind, ignored)) = style else {
+        return "em-text";
+    };
+    // In two versions, the second for what's commented out.
+    macro_rules! class {
+        ($name:literal) => {
+            if ignored {
+                concat!("em-text em-tok-ignored", $name)
+            } else {
+                concat!("em-text", $name)
+            }
+        };
+    }
+    match kind {
+        Kind::Comment => class!(" em-tok-comment"),
+        Kind::String => class!(" em-tok-string"),
+        Kind::Constant => class!(" em-tok-constant"),
+        Kind::Symbol => class!(" em-tok-symbol"),
+        Kind::Keyword => class!(" em-tok-keyword"),
+        Kind::Paren => class!(" em-tok-paren"),
+        Kind::Error => class!(" em-tok-error"),
+        Kind::Other => class!(""),
+    }
+}
+
 #[component]
-pub fn DocView(editor: Signal<Editor>, path: Path) -> Element {
+pub fn DocView(
+    editor: Signal<Editor>,
+    path: Path,
+    /// Whether it's a comment box, whose text isn't code.
+    #[props(default)]
+    comment: bool,
+) -> Element {
     let key = path_key(&path);
+    let language = use_context::<Option<Language>>().filter(|_| !comment);
     let revision = use_memo(move || editor.read().revision());
     // A DocView always shows the same path: its line is redrawn from scratch
     // if the snips in it change.
@@ -60,50 +156,48 @@ pub fn DocView(editor: Signal<Editor>, path: Path) -> Element {
         revision();
         let ed = editor.peek();
         ed.doc_at(&shown)
-            .map(|doc| lines(doc, ed.generation()))
+            .map(|doc| lines(doc, ed.generation(), language))
             .unwrap_or_default()
     });
     rsx! {
         div { class: "em-doc", "data-path": key,
-            for (key , text) in lines() {
-                LineView { key: "{key}", editor, path: path.clone(), text }
-            }
-        }
-    }
-}
-
-enum Piece {
-    Text(String),
-    Embed(EmbedId),
-}
-
-fn pieces(line: &str) -> Vec<Piece> {
-    let mut out = Vec::new();
-    for c in line.chars() {
-        match (EmbedId::from_char(c), out.last_mut()) {
-            (Some(id), _) => out.push(Piece::Embed(id)),
-            (None, Some(Piece::Text(run))) => run.push(c),
-            (None, _) => out.push(Piece::Text(c.into())),
-        }
-    }
-    out
-}
-
-#[component]
-fn LineView(editor: Signal<Editor>, path: Path, text: String) -> Element {
-    rsx! {
-        div { class: "em-line",
-            for piece in pieces(&text) {
-                match piece {
-                    Piece::Text(run) => rsx! {
-                        span { class: "em-text", "{run}" }
-                    },
-                    Piece::Embed(id) => rsx! {
-                        EmbedView { editor, path: path.clone(), id }
-                    },
+            for line in lines.read().iter() {
+                LineView {
+                    key: "{line.key}",
+                    editor,
+                    path: path.clone(),
+                    text: line.text.clone(),
+                    pieces: line.pieces.clone(),
                 }
             }
         }
+    }
+}
+
+#[component]
+fn LineView(
+    editor: Signal<Editor>,
+    path: Path,
+    text: Rc<str>,
+    pieces: Rc<[(usize, Piece)]>,
+) -> Element {
+    // With keys, an embed is moved rather than made to show another one when
+    // the number of pieces before it changes.
+    let mut at = 0;
+    let pieces = pieces.iter().enumerate().map(|(i, &(len, piece))| {
+        let run = &text[at..at + len];
+        at += len;
+        match piece {
+            Piece::Text(style) => rsx! {
+                span { key: "{i}", class: class(style), "{run}" }
+            },
+            Piece::Embed(id) => rsx! {
+                EmbedView { key: "embed-{id.index()}", editor, path: path.clone(), id }
+            },
+        }
+    });
+    rsx! {
+        div { class: "em-line", {pieces} }
     }
 }
 
@@ -161,7 +255,59 @@ fn BoxView(editor: Signal<Editor>, path: Path, id: EmbedId, comment: bool) -> El
             class: if comment { "em-comment" },
             class: if active() { "em-active" },
             "data-embed": id.index(),
-            DocView { editor, path }
+            DocView { editor, path, comment }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Each line's pieces, with their colors. An asterisk is an embed.
+    fn show(text: &str) -> Vec<String> {
+        let mut doc = Document::from_plain_text(&text.replace('*', ""));
+        for (at, _) in text.char_indices().filter(|&(_, c)| c == '*') {
+            let block = TextBlock { text: "".into() };
+            doc.insert_embed(at, Box::new(block)).unwrap();
+        }
+        let show = |line: Line| {
+            let mut rest = &*line.text;
+            let pieces = line.pieces.iter().map(|&(len, piece)| {
+                let (run, after) = rest.split_at(len);
+                rest = after;
+                match piece {
+                    Piece::Text(style) => format!("{run}:{}", class(style).replace("em-tok-", "")),
+                    Piece::Embed(_) => "*".to_owned(),
+                }
+            });
+            pieces.collect::<Vec<_>>().join("|").replace("em-text ", "")
+        };
+        let lines = lines(&doc, 0, Some(Language::Racket));
+        lines.into_iter().map(show).collect()
+    }
+
+    #[test]
+    fn runs_are_as_long_as_they_can_be() {
+        assert_eq!(
+            show("  (f x* 1)\n\n#lang racket"),
+            [
+                "  (:paren|f x:symbol|*| 1:constant|):paren",
+                "",
+                "#lang racket:em-text"
+            ]
+        );
+    }
+
+    #[test]
+    fn tokens_can_go_on_for_lines() {
+        assert_eq!(
+            show("#| a\n  * b\n|# c #;d"),
+            [
+                "#| a:comment",
+                "  :comment|*| b:comment",
+                "|# :comment|c :symbol|#;:comment|d:ignored symbol"
+            ]
+        );
     }
 }

@@ -7,7 +7,7 @@ crate layout, and `FORMAT.md` for the file format.
 ## Commands
 
 ```bash
-cargo test -p embeditor-core -p embeditor-wxme
+cargo test -p embeditor-core -p embeditor-wxme -p embeditor-dioxus
 cargo test -p embeditor-demo --features desktop    # opening and saving
 cargo clippy --workspace --all-targets --target wasm32-unknown-unknown
 cargo clippy -p embeditor-demo --all-targets --features desktop
@@ -47,6 +47,9 @@ Made by the maintainer:
 - Characters are entered as in DrRacket: `\lambda`, then Alt+\. The names are
   DrRacket's, plus LaTeX's that it lacks (`names.rs`), and `make.py` fails if a
   named character isn't in the fonts.
+- Racket is colored exactly as in DrRacket, with its default ("classic") colors.
+  So `define` looks like any other name. Racket has priority, but other languages
+  will come later.
 
 Proposed by Claude and built, but not specifically confirmed:
 - Each snip has a folder, not a single file.
@@ -67,8 +70,8 @@ Proposed by Claude and built, but not specifically confirmed:
   line numbers in Racket's errors still match the editor's.
 
 Open:
-- Which language or languages to support, and which snips matter most after
-  boxes and images.
+- Which languages to add after Racket, and which snips matter most after boxes
+  and images.
 
 ## Relation to `eddy`
 
@@ -91,6 +94,13 @@ format). Don't change `eddy` from here.
 - **Speed** (optimized, this Linux machine, 2026-12-23): Rust's reply takes about
   1 ms on the desktop, 4 ms with 2,000 lines. Desktop updates are then applied at
   the next screen refresh.
+- **Coloring** (`core/src/syntax/`): the whole document is split into tokens again
+  after each edit, since one quote mark can change all that follows, and it's
+  fast enough. `view.rs` gives each line its pieces, and only lines that look
+  different are redrawn. `tests/tokens.rkt` runs DrRacket's own lexer for
+  comparison: on 2026-12-24 ours agreed on 400,000 random programs and the 6,523
+  files that come with Racket. A sample is in the repo. A comment box's text isn't
+  colored.
 - **Copying takes a round trip.** The clipboard can only be filled during a copy
   event, so `page.js` asks Rust for the clip, then starts a copy itself. The
   queue waits meanwhile, so a cut deletes only what was copied.
@@ -160,13 +170,22 @@ two bugs that no other test could: Save crashed, and WebKit's file input covered
 part of the next button.
 
 Not yet tried: input methods, Safari, Windows, and macOS. Older Linux computers
-are the main target, so speed matters: with 2,000 lines and a processor slowed 6
-times, a letter took 60 ms to appear in Chrome.
+are the main target, so speed matters. On 2026-12-24, with 2,000 lines and a
+processor slowed 6 times, a letter took 80 ms to appear in Chrome, or 60 without
+the colors. The demo's panes add 60 more. Typing a quote mark at the top, which
+recolors everything below, took 480.
 
 ## Next
 
-Not decided. Candidates: drawing only the visible lines, syntax highlighting, and
-Copy for Web. The README lists everything not done.
+To do, as the maintainer asked:
+1. Draw only the visible lines, not the whole file.
+2. Give the editor a scroll bar, for moving up and down quickly. The only one now
+   is the system's own (`overflow: auto` on `.em-scroll`), which on the desktop is
+   thin and seems to hide when it isn't used. Once only some lines are drawn, it
+   needs the height of the others, and images and boxes make lines taller.
+
+Other candidates: matching parentheses and indenting as DrRacket does (from the
+same tokens), and Copy for Web. The README lists everything not done.
 
 **Copy for Web** (the maintainer's idea, not started): a command in DrRacket whose
 copies keep their images when pasted in a browser. Pages can't see WXME on the

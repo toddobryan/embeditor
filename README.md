@@ -104,6 +104,9 @@ program.
   selects the whole box.
 - **One undo history covers all boxes.** Deleted snips stay in the table so
   that undo can bring them back under the same id.
+- **Colors come from splitting the text into tokens**, exactly as DrRacket does,
+  without parsing it. Each box is colored on its own, and an image counts as one
+  value. To add a language, see `crates/embeditor-core/src/syntax/mod.rs`.
 - **The browser never edits the page.** One hidden textarea takes all input,
   and we draw the caret and selection.
 - **Rust holds the document; a script handles the page.** In a desktop app,
@@ -127,13 +130,15 @@ supply their own views or registries to the component.
 
 ## Not done yet
 
-- Syntax highlighting, bracket matching, and language-aware indentation.
+- Bracket matching and language-aware indentation.
+- Coloring languages other than Racket.
 - Making comment boxes in the editor. They only come from converted files.
 - Naming boxes from the editor. For now, rename the box's folder.
 - A way to embed the editor in pages not written with Dioxus.
 - Pasting images and boxes from DrRacket in a browser, and in the desktop app on
   Windows and macOS. For browsers, DrRacket would need a script that copies them
   in a form that pages can read.
+- A scroll bar that's always there, for moving through long files quickly.
 - Drawing only the visible lines; every line is in the page now, so files of
   thousands of lines are slow on older computers.
 - Touch selection, screen reader support, line wrapping, and right-to-left text.

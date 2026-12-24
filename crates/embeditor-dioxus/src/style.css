@@ -6,6 +6,12 @@
   --em-box-bg: rgb(80 110 170 / 0.06);
   --em-accent: #2f6fde;
   --em-selection: rgb(60 120 230 / 0.25);
+  /* DrRacket's default colors. */
+  --em-symbol: rgb(38 38 128);
+  --em-constant: rgb(41 128 38);
+  --em-comment: rgb(194 116 31);
+  --em-paren: rgb(132 60 36);
+  --em-error: rgb(255 0 0);
   overflow: auto;
   height: 100%;
   background: var(--em-bg);
@@ -26,6 +32,10 @@
     --em-box-bg: rgb(140 170 230 / 0.08);
     --em-accent: #7aa7ff;
     --em-selection: rgb(110 160 255 / 0.3);
+    --em-symbol: rgb(157 157 250);
+    --em-constant: rgb(140 212 140);
+    --em-comment: rgb(249 148 40);
+    --em-paren: rgb(151 69 43);
   }
 }
 .em-content {
@@ -54,6 +64,12 @@
   text-align: right;
   color: var(--em-muted);
 }
+.em-tok-symbol { color: var(--em-symbol); }
+.em-tok-constant, .em-tok-string { color: var(--em-constant); }
+.em-tok-comment { color: var(--em-comment); }
+.em-tok-paren, .em-tok-keyword { color: var(--em-paren); }
+.em-tok-error { color: var(--em-error); }
+.em-tok-ignored { opacity: 0.5; }
 /* The last line of a box is level with the text around the box. */
 .em-embed { display: inline-block; vertical-align: baseline; margin: 0 2px; }
 /* Tall images extend above the text but not below it. */

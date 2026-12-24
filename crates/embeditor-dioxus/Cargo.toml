@@ -8,6 +8,6 @@ description = "Dioxus component for editing embeditor-core documents"
 
 [dependencies]
 embeditor-core.workspace = true
-dioxus = { workspace = true, features = ["macro", "html", "signals", "hooks", "document"] }
+dioxus = { workspace = true, features = ["macro", "html", "signals", "hooks", "document", "logger"] }
 base64 = "0.22"
 serde = { version = "1", features = ["derive"] }

@@ -9,6 +9,7 @@
 //! - [`html`]: the read-only page included in that zip.
 //! - [`export`]: projection to plain source for external tools, with a source map.
 //! - [`racket`]: loading images in exported Racket programs.
+//! - [`syntax`]: splitting programs into tokens, to color them.
 //! - [`builtin`]: built-in embed kinds, including the nested editor box.
 //! - [`editor`]: selection, movement, editing commands and undo over a tree of documents.
 //!
@@ -25,6 +26,7 @@ pub mod format;
 pub mod html;
 pub mod names;
 pub mod racket;
+pub mod syntax;
 
 pub use document::{DocError, Document, Fragment};
 pub use editor::{Clip, Editor, Path, Pos, Selection};
