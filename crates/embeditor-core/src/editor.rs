@@ -402,9 +402,18 @@ impl Editor {
     }
 
     pub fn insert_embed(&mut self, embed: Box<dyn Embed>) -> Result<EmbedId, DocError> {
+        self.insert_named_embed("", embed)
+    }
+
+    /// See [`Document::insert_named_embed`].
+    pub fn insert_named_embed(
+        &mut self,
+        name: &str,
+        embed: Box<dyn Embed>,
+    ) -> Result<EmbedId, DocError> {
         let path = self.sel.path.clone();
         let doc = self.doc_at_mut(&path).expect("valid path");
-        let id = doc.add_embed(embed)?;
+        let id = doc.add_embed(name, embed)?;
         self.replace_selection(id.to_char().to_string(), Kind::Other);
         Ok(id)
     }

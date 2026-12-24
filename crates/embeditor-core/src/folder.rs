@@ -3,17 +3,19 @@
 //! from the loaded document whenever one is needed.
 //!
 //! The folder may hold other files too. We own only `embeditor.json`,
-//! `text.txt`, `view.html`, and the `snips/<hex>` folders.
+//! `text.txt`, `view.html`, and the folders in `snips` whose names start with
+//! a snip's number.
 //!
 //! Symbolic links among our files are refused: following one could read or
 //! overwrite something outside the folder.
 
+use std::collections::HashMap;
 use std::fs;
 use std::io::{ErrorKind, Read, Write};
 use std::path::Path;
 
-use crate::document::Document;
-use crate::embed::{EmbedId, EmbedRegistry};
+use crate::document::{Document, parse_folder_name};
+use crate::embed::{Embed, EmbedId, EmbedRegistry};
 use crate::format::{
     Files, FormatError, HEADER_FILE, MAX_BYTES, VIEW_FILE, all_files, check_name, load_files,
 };
@@ -39,6 +41,8 @@ pub fn save(doc: &Document, dir: &Path) -> Result<(), FormatError> {
         }
     }
 
+    our_files(dir)?; // refuses links, so do it before moving anything
+    rename_snips(doc, dir)?;
     let old = our_files(dir)?;
     // Text goes last, so if we're interrupted it still matches its snips.
     let (text, snips): (Vec<_>, Vec<_>) = files
@@ -60,6 +64,39 @@ pub fn save(doc: &Document, dir: &Path) -> Result<(), FormatError> {
                 break;
             }
             parent = p.parent();
+        }
+    }
+    Ok(())
+}
+
+/// Move the folders of snips whose names have changed. Writing a new folder
+/// and deleting the old would lose files where `Cat` and `cat` are the same
+/// folder, and if interrupted would leave two folders for one snip.
+fn rename_snips(doc: &Document, dir: &Path) -> Result<(), FormatError> {
+    let snips = dir.join("snips");
+    if !snips.is_dir() {
+        return Ok(());
+    }
+    let mut present = HashMap::<EmbedId, Vec<String>>::new();
+    for entry in fs::read_dir(&snips)? {
+        let entry = entry?;
+        if let Some(folder) = entry.file_name().to_str()
+            && let Some((id, _)) = parse_folder_name(folder)
+            && entry.file_type()?.is_dir()
+        {
+            present.entry(id).or_default().push(folder.to_owned());
+        }
+    }
+    for id in doc.live_embed_ids() {
+        let Some(folders) = present.get(&id) else {
+            continue;
+        };
+        let current = doc.folder_name(id);
+        if !folders.contains(&current) {
+            fs::rename(snips.join(&folders[0]), snips.join(&current))?;
+        }
+        if let Some(inner) = doc.embed(id).and_then(Embed::nested) {
+            rename_snips(inner, &snips.join(current))?;
         }
     }
     Ok(())
@@ -97,10 +134,10 @@ fn our_files(dir: &Path) -> Result<Vec<String>, FormatError> {
     if regular(&dir.join("snips"), "snips")?.is_some_and(|t| t.is_dir()) {
         for entry in fs::read_dir(dir.join("snips"))? {
             let entry = entry?;
-            if let Some(hex) = entry.file_name().to_str()
-                && EmbedId::from_hex(hex).is_some_and(|id| id.hex() == hex)
+            if let Some(folder) = entry.file_name().to_str()
+                && parse_folder_name(folder).is_some()
             {
-                walk(&entry.path(), format!("snips/{hex}"), &mut out)?;
+                walk(&entry.path(), format!("snips/{folder}"), &mut out)?;
             }
         }
     }

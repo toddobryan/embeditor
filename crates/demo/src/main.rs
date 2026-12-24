@@ -23,7 +23,7 @@ fn sample() -> Editor {
     let mut ed = Editor::new(Document::new());
     let build = |ed: &mut Editor| -> Result<(), embeditor_core::DocError> {
         ed.paste_plain("#lang racket\n(require 2htdp/image)\n\n(define cat ");
-        ed.insert_embed(image())?;
+        ed.insert_named_embed("cat", image())?;
         ed.paste_plain(")\n\n(define (area r)\n  ");
         ed.insert_box()?;
         ed.paste_plain("(* pi\n   ");
@@ -33,7 +33,7 @@ fn sample() -> Editor {
         ed.paste_plain(")");
         ed.exit_box();
         ed.paste_plain(")\n\n(beside cat ");
-        ed.insert_embed(image())?;
+        ed.insert_named_embed("cat", image())?;
         ed.paste_plain(" cat)\n");
         Ok(())
     };

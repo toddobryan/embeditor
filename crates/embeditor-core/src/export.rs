@@ -37,13 +37,13 @@ impl ExportCtx {
         }
     }
 
-    pub(crate) fn for_embed(&self, id: EmbedId) -> Self {
+    fn for_embed(&self, doc: &Document, id: EmbedId) -> Self {
         Self {
             language: self.language.clone(),
             files: self
                 .files
                 .as_ref()
-                .map(|dir| format!("{dir}snips/{}/", id.hex())),
+                .map(|dir| format!("{dir}snips/{}/", doc.folder_name(id))),
         }
     }
 }
@@ -135,12 +135,12 @@ pub fn export(doc: &Document, ctx: &ExportCtx) -> Result<Exported, ExportError> 
         };
         map.push(run, run, false);
         run = 0;
-        let embed = doc.embeds().get(&id).ok_or_else(|| ExportError {
+        let embed = doc.embed(id).ok_or_else(|| ExportError {
             id,
             message: "no table entry".into(),
         })?;
         let projected = embed
-            .to_plain_text(&ctx.for_embed(id))
+            .to_plain_text(&ctx.for_embed(doc, id))
             .map_err(|message| ExportError { id, message })?;
         map.push(1, projected.chars().count(), true);
         text.push_str(&projected);

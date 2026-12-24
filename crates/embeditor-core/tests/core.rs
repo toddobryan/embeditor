@@ -42,6 +42,7 @@ fn plain_files_round_trip_unchanged() {
 #[test]
 fn save_and_load_round_trip() {
     let (doc, id) = sample();
+    let dir = format!("snips/{}", id.hex());
     let saved = save(&doc);
     assert!(saved.starts_with(b"PK"));
     let files = archive_files(&doc).unwrap();
@@ -50,8 +51,8 @@ fn save_and_load_round_trip() {
         names,
         [
             "embeditor.json",
-            "snips/F0000/image.png",
-            "snips/F0000/snip.json",
+            &format!("{dir}/image.png"),
+            &format!("{dir}/snip.json"),
             "text.txt",
             "view.html"
         ]
@@ -178,6 +179,33 @@ fn paste_gives_fresh_independent_ids() {
 }
 
 #[test]
+fn copies_of_a_document_choose_different_ids() {
+    // As when two Git branches each add snips to the same file.
+    let (doc, _) = sample();
+    let branch = || {
+        let mut doc = doc.clone();
+        let ids: Vec<_> = (0..5)
+            .map(|_| doc.insert_embed(0, img()).unwrap())
+            .collect();
+        ids
+    };
+    assert_ne!(branch(), branch());
+}
+
+#[test]
+fn new_ids_avoid_those_in_use_and_those_undo_may_need() {
+    // Enough that picking at random without checking would repeat some.
+    let mut doc = Document::new();
+    let mut ids = std::collections::HashSet::new();
+    for i in 0..5000 {
+        assert!(ids.insert(doc.insert_embed(0, img()).unwrap()));
+        if i % 2 == 0 {
+            doc.remove(0..1);
+        }
+    }
+}
+
+#[test]
 fn parse_view_preserves_byte_offsets() {
     let (mut doc, _) = sample();
     doc.insert_text(0, "λ ");
@@ -209,12 +237,77 @@ fn export_and_source_map() {
 
 #[test]
 fn image_export_depends_on_language() {
-    let (doc, _) = sample();
+    let (doc, id) = sample();
     let r = export(&doc, &ExportCtx::new("racket")).unwrap();
     assert_eq!(
         r.text,
-        "(define cat (bitmap/file \"snips/F0000/image.png\"))\n"
+        format!(
+            "(define cat (bitmap/file \"snips/{}/image.png\"))\n",
+            id.hex()
+        )
     );
     let err = export(&doc, &ExportCtx::new("cobol")).unwrap_err();
     assert!(err.message.contains("cobol"));
+}
+
+/// The folder names of a document's snips.
+fn folders(doc: &Document) -> Vec<String> {
+    let ids = doc.live_embed_ids();
+    ids.into_iter().map(|id| doc.folder_name(id)).collect()
+}
+
+#[test]
+fn names_are_cleaned() {
+    for (name, clean) in [
+        ("cat", "-cat"),
+        ("My  Cat (v1.2)", "-My-Cat-v1-2"),
+        ("../../etc", "-etc"),
+        ("a\u{202F}b\u{F0000}_c", "-a-b_c"),
+        ("--", ""),
+        ("\u{732B}", ""),
+        (&"x".repeat(99), &format!("-{}", "x".repeat(60))),
+    ] {
+        let mut doc = Document::new();
+        let id = doc.insert_named_embed(0, name, img()).unwrap();
+        assert_eq!(doc.folder_name(id), id.hex() + clean);
+    }
+}
+
+#[test]
+fn names_survive_saving_and_copying() {
+    let mut doc = Document::new();
+    let id = doc.insert_named_embed(0, "cat", img()).unwrap();
+    let path = format!("snips/{}-cat/image.png", id.hex());
+    let files = archive_files(&doc).unwrap();
+    assert!(files.contains_key(&path));
+    assert!(String::from_utf8_lossy(&files["view.html"]).contains(&path));
+    let racket = export(&doc, &ExportCtx::new("racket")).unwrap().text;
+    assert_eq!(racket, format!("(bitmap/file \"{path}\")"));
+
+    // Even if the kind is unknown.
+    let mut back = load(&save(&doc), &EmbedRegistry::new()).unwrap();
+    assert_eq!(folders(&back), folders(&doc));
+    back.paste(0, &back.copy(0..1)).unwrap();
+    assert_eq!(folders(&back).len(), 2);
+    assert!(folders(&back).iter().all(|f| f.ends_with("-cat")));
+}
+
+#[test]
+fn two_folders_for_one_snip_are_refused() {
+    let header = "{\"format\": \"embeditor\", \"version\": 1}";
+    let snip = "{\"kind\": \"mystery\"}";
+    let load = |second| {
+        let files = [
+            ("embeditor.json", header),
+            ("text.txt", "\u{F0000}"),
+            ("snips/F0000-cat/snip.json", snip),
+            (second, snip),
+        ];
+        load(&archive(&files), &EmbedRegistry::new())
+    };
+    for second in ["snips/F0000/snip.json", "snips/F0000-dog/snip.json"] {
+        assert!(matches!(load(second), Err(FormatError::DuplicateEmbed(..))));
+    }
+    // Not a snip: it has no snip.json.
+    assert_eq!(folders(&load("snips/F0000-dog/x").unwrap()), ["F0000-cat"]);
 }

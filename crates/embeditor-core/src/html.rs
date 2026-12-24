@@ -27,7 +27,7 @@ pub fn fragment(doc: &Document, dir: &str) -> String {
         match EmbedId::from_char(c).and_then(|id| Some((id, doc.embed(id)?))) {
             Some((id, embed)) => {
                 out.push_str(&escape(&std::mem::take(&mut run)));
-                out.push_str(&embed.to_html(&format!("{dir}snips/{}/", id.hex())));
+                out.push_str(&embed.to_html(&format!("{dir}snips/{}/", doc.folder_name(id))));
             }
             None => run.push(c),
         }

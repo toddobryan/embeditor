@@ -5,10 +5,10 @@
 //! ```text
 //! embeditor.json            format name and version
 //! text.txt                  the text, one private-use char per embed
-//! snips/F0000/snip.json     kind and settings of the embed U+F0000
-//! snips/F0000/image.png     its files, named by its kind
-//! snips/F0001/text.txt      a box is a document itself, so this repeats
-//! snips/F0001/snips/F0000/...
+//! snips/F3A91-cat/snip.json kind and settings of the embed U+F3A91, named "cat"
+//! snips/F3A91-cat/image.png its files, named by its kind
+//! snips/10C204/text.txt     a box is a document itself, so this repeats
+//! snips/10C204/snips/F71D8/...
 //! view.html                 read-only rendering; ignored when loading
 //! ```
 //!
@@ -24,7 +24,7 @@ use thiserror::Error;
 use zip::write::SimpleFileOptions;
 use zip::{CompressionMethod, ZipArchive, ZipWriter};
 
-use crate::document::Document;
+use crate::document::{Document, Entry, clean_name, parse_folder_name};
 use crate::embed::{EmbedId, EmbedRegistry};
 
 const FORMAT: &str = "embeditor";
@@ -93,12 +93,10 @@ pub enum FormatError {
     BadName(String),
     #[error("the text uses {0} but there is no snip for it")]
     MissingEmbed(String),
+    #[error("snips/{0} and snips/{1} have the same number; remove or renumber one")]
+    DuplicateEmbed(String, String),
     #[error("failed to load {id}: {message}")]
     Load { id: String, message: String },
-}
-
-fn snip_dir(id: EmbedId) -> String {
-    format!("snips/{}/", id.hex())
 }
 
 /// The files that make up a document, apart from the header and view.
@@ -107,7 +105,7 @@ pub(crate) fn document_files(doc: &Document) -> Files {
     out.insert(TEXT_FILE.into(), doc.text().to_string().into_bytes());
     for id in doc.live_embed_ids() {
         let Some(embed) = doc.embed(id) else { continue };
-        let dir = snip_dir(id);
+        let dir = format!("snips/{}/", doc.folder_name(id));
         let parts = embed.save();
         let snip = Snip {
             kind: embed.kind().to_owned(),
@@ -130,12 +128,19 @@ pub(crate) fn load_document(
     let text = files.remove(TEXT_FILE).ok_or(FormatError::NotOurs)?;
     let text = String::from_utf8(text).map_err(|_| FormatError::NotText)?;
 
-    let mut snips = HashMap::<EmbedId, Files>::new();
+    let mut folders = BTreeMap::<String, Files>::new();
     for (name, bytes) in files {
-        if let Some((hex, name)) = name.strip_prefix("snips/").and_then(|r| r.split_once('/'))
-            && let Some(id) = EmbedId::from_hex(hex)
+        if let Some((folder, name)) = name.strip_prefix("snips/").and_then(|r| r.split_once('/')) {
+            let folder = folders.entry(folder.to_owned()).or_default();
+            folder.insert(name.to_owned(), bytes);
+        }
+    }
+    let mut snips = HashMap::<EmbedId, Vec<(String, Files)>>::new();
+    for (folder, files) in folders {
+        if let Some((id, _)) = parse_folder_name(&folder)
+            && files.contains_key(SNIP_FILE)
         {
-            snips.entry(id).or_default().insert(name.to_owned(), bytes);
+            snips.entry(id).or_default().push((folder, files));
         }
     }
 
@@ -149,14 +154,21 @@ pub(crate) fn load_document(
             message,
         };
         let missing = || FormatError::MissingEmbed(id.to_string());
-        let mut files = snips.remove(&id).ok_or_else(missing)?;
+        let mut found = snips.remove(&id).unwrap_or_default();
+        let (folder, mut files) = found.pop().ok_or_else(missing)?;
+        if let Some((other, _)) = found.pop() {
+            return Err(FormatError::DuplicateEmbed(other, folder));
+        }
         let json = files.remove(SNIP_FILE).ok_or_else(missing)?;
         let snip: Snip = serde_json::from_slice(&json).map_err(|e| error(e.to_string()))?;
         let parts = Parts {
             data: snip.data,
             files,
         };
-        embeds.insert(id, registry.load(&snip.kind, parts).map_err(error)?);
+        let embed = registry.load(&snip.kind, parts).map_err(error)?;
+        let name = parse_folder_name(&folder).map_or("", |(_, name)| name);
+        let name = clean_name(name);
+        embeds.insert(id, Entry { name, embed });
     }
     Ok(Document::from_parts(Rope::from_str(&text), embeds))
 }

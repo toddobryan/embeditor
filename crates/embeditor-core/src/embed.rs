@@ -55,8 +55,8 @@ impl EmbedId {
         None
     }
 
-    /// The code point in hex, e.g. `F0000`. Names the embed's folder in a
-    /// saved file.
+    /// The code point in hex, e.g. `F3A91`. Begins the name of the embed's
+    /// folder in a saved file.
     pub fn hex(self) -> String {
         format!("{:04X}", self.to_char() as u32)
     }

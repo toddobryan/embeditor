@@ -63,7 +63,7 @@ pub async fn read_file(file: &File) -> Option<Vec<u8>> {
     Some(js_sys::Uint8Array::new(&buffer).to_vec())
 }
 
-/// Read an image and insert it at the selection. Files that aren't images
+/// Read an image and insert it at the selection, named after its file. Files that aren't images
 /// the browser can show are ignored.
 pub fn insert_image_file(editor: EditorSignal, file: File) {
     if !file.type_().starts_with("image/") {
@@ -77,8 +77,13 @@ pub fn insert_image_file(editor: EditorSignal, file: File) {
         if editor.is_disposed() {
             return;
         }
+        let file_name = file.name();
+        let name = match file_name.rsplit_once('.').map_or(&*file_name, |(n, _)| n) {
+            "image" => "", // what browsers call a pasted image that isn't a file
+            name => name,
+        };
         editor.update(|ed| {
-            if let Err(e) = ed.insert_embed(Box::new(image)) {
+            if let Err(e) = ed.insert_named_embed(name, Box::new(image)) {
                 leptos::logging::error!("can't insert image: {e}");
             }
         });

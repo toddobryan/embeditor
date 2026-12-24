@@ -322,6 +322,7 @@ dependencies = [
 name = "embeditor-core"
 version = "0.1.0"
 dependencies = [
+ "getrandom",
  "ropey",
  "serde",
  "serde_json",

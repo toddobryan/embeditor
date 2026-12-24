@@ -20,7 +20,43 @@ pub enum DocError {
 #[derive(Clone, Debug)]
 pub struct Fragment {
     pub text: String,
-    pub embeds: Vec<(EmbedId, Box<dyn Embed>)>,
+    pub(crate) embeds: Vec<(EmbedId, Entry)>,
+}
+
+/// An embed and its name, which is empty or as [`clean_name`] leaves it.
+#[derive(Clone, Debug)]
+pub(crate) struct Entry {
+    pub name: String,
+    pub embed: Box<dyn Embed>,
+}
+
+const MAX_NAME: usize = 60;
+
+/// Reduce a name to ASCII letters, digits, `_`, and single `-`s between
+/// them. Such names are safe in paths and URLs, and file systems don't alter
+/// them. The result may be empty.
+pub(crate) fn clean_name(name: &str) -> String {
+    let mut out = String::new();
+    for c in name.chars() {
+        if out.len() == MAX_NAME {
+            break;
+        }
+        if c.is_ascii_alphanumeric() || c == '_' {
+            out.push(c);
+        } else if (c.is_ascii() || c.is_whitespace()) && !out.is_empty() && !out.ends_with('-') {
+            out.push('-');
+        }
+    }
+    out.truncate(out.trim_end_matches('-').len());
+    out
+}
+
+/// Inverse of [`Document::folder_name`], except that the name is returned as
+/// found. `None` if it isn't the name of a snip's folder.
+pub(crate) fn parse_folder_name(folder: &str) -> Option<(EmbedId, &str)> {
+    let (hex, name) = folder.split_once('-').unwrap_or((folder, ""));
+    let id = EmbedId::from_hex(hex).filter(|id| id.hex() == hex)?;
+    Some((id, name))
 }
 
 /// Text with single-char embeds. All positions are char indices.
@@ -31,8 +67,7 @@ pub struct Fragment {
 #[derive(Clone, Debug, Default)]
 pub struct Document {
     text: Rope,
-    embeds: HashMap<EmbedId, Box<dyn Embed>>,
-    next_id: u32,
+    embeds: HashMap<EmbedId, Entry>,
 }
 
 /// Replace any embed-range code points with U+FFFD so that typed or
@@ -69,13 +104,8 @@ impl Document {
 
     /// Used by the loader; caller guarantees every embed char in `text`
     /// has a table entry.
-    pub(crate) fn from_parts(text: Rope, embeds: HashMap<EmbedId, Box<dyn Embed>>) -> Self {
-        let next_id = embeds.keys().map(|id| id.index() + 1).max().unwrap_or(0);
-        Self {
-            text,
-            embeds,
-            next_id,
-        }
+    pub(crate) fn from_parts(text: Rope, embeds: HashMap<EmbedId, Entry>) -> Self {
+        Self { text, embeds }
     }
 
     pub fn text(&self) -> &Rope {
@@ -91,17 +121,41 @@ impl Document {
     }
 
     pub fn insert_embed(&mut self, at: usize, embed: Box<dyn Embed>) -> Result<EmbedId, DocError> {
-        let id = self.alloc_id()?;
-        self.embeds.insert(id, embed);
+        self.insert_named_embed(at, "", embed)
+    }
+
+    /// Insert an embed whose saved folder will include a name. Characters
+    /// that aren't allowed there are replaced or dropped.
+    pub fn insert_named_embed(
+        &mut self,
+        at: usize,
+        name: &str,
+        embed: Box<dyn Embed>,
+    ) -> Result<EmbedId, DocError> {
+        let id = self.add_embed(name, embed)?;
         self.text.insert_char(at, id.to_char());
         Ok(id)
     }
 
     /// Add an embed to the table without placing it in the text.
-    pub(crate) fn add_embed(&mut self, embed: Box<dyn Embed>) -> Result<EmbedId, DocError> {
+    pub(crate) fn add_embed(
+        &mut self,
+        name: &str,
+        embed: Box<dyn Embed>,
+    ) -> Result<EmbedId, DocError> {
         let id = self.alloc_id()?;
-        self.embeds.insert(id, embed);
+        let name = clean_name(name);
+        self.embeds.insert(id, Entry { name, embed });
         Ok(id)
+    }
+
+    /// The folder within `snips` for an embed's files: its number, then its
+    /// name if it has one, e.g. `F3A91-cat`.
+    pub fn folder_name(&self, id: EmbedId) -> String {
+        match self.embeds.get(&id) {
+            Some(e) if !e.name.is_empty() => format!("{}-{}", id.hex(), e.name),
+            _ => id.hex(),
+        }
     }
 
     /// Replace a range with text that may contain embed chars from *this*
@@ -128,11 +182,11 @@ impl Document {
     }
 
     pub fn embed(&self, id: EmbedId) -> Option<&dyn Embed> {
-        self.embeds.get(&id).map(|b| b.as_ref())
+        self.embeds.get(&id).map(|e| e.embed.as_ref())
     }
 
     pub fn embed_mut(&mut self, id: EmbedId) -> Option<&mut Box<dyn Embed>> {
-        self.embeds.get_mut(&id)
+        self.embeds.get_mut(&id).map(|e| &mut e.embed)
     }
 
     /// The embed at a char position, if that char is an embed.
@@ -177,9 +231,9 @@ impl Document {
     /// text rewritten to use them.
     pub(crate) fn import(&mut self, frag: &Fragment) -> Result<String, DocError> {
         let mut remap = HashMap::new();
-        for (old, embed) in &frag.embeds {
+        for (old, entry) in &frag.embeds {
             let new = self.alloc_id()?;
-            self.embeds.insert(new, embed.clone());
+            self.embeds.insert(new, entry.clone());
             remap.insert(*old, new);
         }
         // Embed chars with no entry in the fragment become U+FFFD.
@@ -214,17 +268,14 @@ impl Document {
         out
     }
 
-    pub(crate) fn embeds(&self) -> &HashMap<EmbedId, Box<dyn Embed>> {
-        &self.embeds
-    }
-
-    fn alloc_id(&mut self) -> Result<EmbedId, DocError> {
-        if let Some(id) = EmbedId::new(self.next_id) {
-            self.next_id += 1;
-            return Ok(id);
-        }
-        // Counter exhausted: reuse the lowest id not in the table.
-        (0..EmbedId::COUNT)
+    /// An id not in the table, which includes deleted embeds that undo may
+    /// bring back. It's chosen at random so that embeds added on separate
+    /// Git branches are unlikely to get the same one.
+    fn alloc_id(&self) -> Result<EmbedId, DocError> {
+        // Without a source of randomness, any unused id will still do.
+        let start = getrandom::u32().unwrap_or(0) % EmbedId::COUNT;
+        (start..EmbedId::COUNT)
+            .chain(0..start)
             .filter_map(EmbedId::new)
             .find(|id| !self.embeds.contains_key(id))
             .ok_or(DocError::OutOfIds)

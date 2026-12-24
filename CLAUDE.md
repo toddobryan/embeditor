@@ -22,9 +22,17 @@ Made by the maintainer:
   editor, and the format published so others can write handlers.
 - Locally, a document is the unzipped folder, kept in Git. The zip can be
   recreated on save or open.
+- New snips get random unused numbers, so that Git branches which each add snips
+  rarely collide. Tests must look ids up, not assume them.
+- A snip's folder is its number, then an optional name: `snips/F3A91-cat/`. Only
+  the number matters for loading. A table of names in `text.txt` was rejected:
+  branches would conflict in it, and the file would no longer be just the text.
+  Images are named after their files. Boxes can only be named by renaming the
+  folder so far; a command for it would need to be undoable.
 
 Proposed by Claude and built, but not specifically confirmed:
-- Each snip has a folder (`snips/F0000/`), not a single file.
+- Each snip has a folder, not a single file.
+- Names are limited to ASCII letters, digits, `_`, and `-`.
 - Documents without snips are saved as plain text.
 - `view.html` links to the images beside it, so the zip must be unpacked first.
 - Tauri for the desktop app (not started). It would open and save folders; the
@@ -36,9 +44,6 @@ Open:
   `.embeditor` was suggested but not checked. The demo saves `program.zip`.
 - Which language or languages to support, and which snips matter most after
   boxes and images.
-- Snip numbers. They're allocated in sequence, so two Git branches that each add
-  a snip collide. Choosing them at random would make that rare; it's best done
-  before real files exist. Core tests assume the first id is U+F0000.
 
 ## Relation to `eddy`
 

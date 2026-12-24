@@ -257,11 +257,12 @@ fn select_all_widens_from_box_to_root() {
 fn exported_paths_follow_the_archive_through_boxes() {
     let mut doc = Document::new();
     let mut inner = Document::new();
-    inner.insert_embed(0, img()).unwrap();
-    doc.insert_embed(0, Box::new(NestedEditor::new(inner)))
+    let image = inner.insert_embed(0, img()).unwrap();
+    let outer = doc
+        .insert_embed(0, Box::new(NestedEditor::new(inner)))
         .unwrap();
     let text = export(&doc, &ctx()).unwrap().text;
-    let path = "snips/F0000/snips/F0000/image.png";
+    let path = &format!("snips/{}/snips/{}/image.png", outer.hex(), image.hex());
     assert_eq!(text, format!("(bitmap/file \"{path}\")"));
     let files = archive_files(&doc).unwrap();
     assert_eq!(files[path], b"PNG bytes");
