@@ -1,0 +1,20 @@
+[package]
+name = "embeditor-wxme"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Converts DrRacket's WXME files to embeditor documents"
+
+[[bin]]
+name = "embeditor-convert"
+path = "src/main.rs"
+
+[dependencies]
+embeditor-core.workspace = true
+base64 = "0.22"
+png = "0.18"
+serde_json = "1"
+thiserror = "2"
+
+[dev-dependencies]
+tempfile = "3"

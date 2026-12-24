@@ -1,6 +1,11 @@
 [workspace]
 resolver = "3"
-members = ["crates/embeditor-core", "crates/embeditor-dioxus", "crates/demo"]
+members = [
+    "crates/embeditor-core",
+    "crates/embeditor-wxme",
+    "crates/embeditor-dioxus",
+    "crates/demo",
+]
 
 [workspace.package]
 edition = "2024"
@@ -9,6 +14,7 @@ license = "MIT OR Apache-2.0"
 
 [workspace.dependencies]
 embeditor-core = { path = "crates/embeditor-core" }
+embeditor-wxme = { path = "crates/embeditor-wxme" }
 embeditor-dioxus = { path = "crates/embeditor-dioxus" }
 dioxus = { version = "0.7.10", default-features = false }
 

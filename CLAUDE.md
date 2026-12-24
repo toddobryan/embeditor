@@ -7,7 +7,7 @@ crate layout, and `FORMAT.md` for the file format.
 ## Commands
 
 ```bash
-cargo test -p embeditor-core
+cargo test -p embeditor-core -p embeditor-wxme
 cargo test -p embeditor-demo --features desktop    # opening and saving
 cargo clippy --workspace --all-targets --target wasm32-unknown-unknown
 cargo fmt --all
@@ -39,6 +39,8 @@ Proposed by Claude and built, but not specifically confirmed:
 - `view.html` links to the images beside it, so the zip must be unpacked first.
 - The desktop app opens and saves folders; the web version uses zips.
 - Exporting a box gives the code inside it. The demo's language is Racket.
+- Images made with `2htdp/image` are converted to SVG with Racket's description
+  kept beside it. Racket can't load SVG, so its export uses the description.
 
 Open:
 - The file extension. `.emb` is out: Wilcom embroidery software uses it.
@@ -79,6 +81,22 @@ format). Don't change `eddy` from here.
   undo history with where it was when saved. Dioxus can't refuse to close a
   window, so with unsaved changes it's hidden and at once shown again, and a
   dialog asks. In a browser, `beforeunload` makes the browser ask.
+
+## Converting from DrRacket
+
+`embeditor-wxme` reads WXME, because the maintainer wants to process DrRacket
+programs and our format is much easier to process. `datum.rs` reads Racket's
+notation, `read.rs` the structure, and `drawing.rs` turns `2htdp/image` shapes
+into SVG, following `mrlib/image-core.rkt`. Racket's `wxme-lib` is the
+reference for the format. Only conversion to our format is planned.
+
+`tests/samples/make.rkt` makes the test files, using Racket. It can also save
+Racket's own pictures of the drawings to compare with ours: on 2026-12-23 the
+shapes matched to within a few edge pixels, and text only roughly, since fonts
+differ. A real assignment's 27 images came back equal, by Racket's `equal?`.
+
+A converted file must never be saved over the original: on the desktop, it
+opens with no place to save, so Save asks for a folder.
 
 ## Things to know
 

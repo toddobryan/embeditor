@@ -7,6 +7,7 @@ fn img() -> Box<dyn Embed> {
         bytes: (*b"PNG bytes").into(),
         width: 32,
         height: 32,
+        extra: Default::default(),
     })
 }
 fn ctx() -> ExportCtx {

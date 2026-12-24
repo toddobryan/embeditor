@@ -34,6 +34,32 @@ discarding unsaved changes.
 On a Mac, use Command instead of Ctrl. *Insert box* puts the selection inside
 the new box.
 
+## Programs from DrRacket
+
+DrRacket saves programs with images or boxes in its own format, WXME. *Open
+file* converts these, and saving makes a new copy. To convert many at once,
+into a folder for each:
+
+```bash
+cargo run --release -p embeditor-wxme -- -o converted/ homework/
+```
+
+Add `--zip` for zips instead. The originals are never changed.
+
+| In DrRacket | Here |
+|---|---|
+| Images | The original image file |
+| Images made with `2htdp/image` | An SVG to look at, with Racket's own description beside it as `drawing.rktd` |
+| Comment boxes, boxes of code, text boxes | The same |
+| Fractions | Text, like `1/3` |
+| XML and Racket boxes | Kept, but shown only as a label |
+| Anything else | Kept as it was in the file, and shown only as a label |
+
+Fonts and colors are dropped. Very old files (before version 8 of WXME) must
+first be opened and saved in a current DrRacket. Exporting to Racket rebuilds
+`2htdp/image` images exactly, but the code for that works in `#lang racket`, not
+in the teaching languages. There's no way to convert back to WXME.
+
 ## Use it in a Dioxus app
 
 ```rust
@@ -53,6 +79,7 @@ program.
 | Crate | Contents |
 |---|---|
 | `embeditor-core` | Documents, editing, undo, files, and export. No interface code. |
+| `embeditor-wxme` | Converts DrRacket's files: a library, and the command `embeditor-convert`. |
 | `embeditor-dioxus` | The `EditorView` component. |
 | `demo` | An app showing the editor, the exported source, and the saved file's contents. |
 
@@ -92,6 +119,9 @@ supply their own views or registries to the component.
 ## Not done yet
 
 - Syntax highlighting, bracket matching, and language-aware indentation.
+- Making comment boxes in the editor. They only come from converted files.
+- Exporting SVG images in a way Racket can load. `bitmap/file` can't, and gives
+  a tiny blank image.
 - Naming boxes from the editor. For now, rename the box's folder.
 - A way to embed the editor in pages not written with Dioxus.
 - Drawing only the visible lines; every line is in the page now, so files of

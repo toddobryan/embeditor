@@ -16,6 +16,7 @@ fn sample() -> Document {
         bytes: (*b"PNG bytes").into(),
         width: 3,
         height: 4,
+        extra: Default::default(),
     };
     inner.insert_embed(0, Box::new(image)).unwrap();
     let mut doc = Document::from_plain_text("ab\n");

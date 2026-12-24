@@ -14,7 +14,7 @@
 use std::collections::HashMap;
 
 use dioxus::prelude::*;
-use embeditor_core::builtin::{Image, TextBlock};
+use embeditor_core::builtin::{Comment, Image, TextBlock};
 use embeditor_core::{Document, Editor, EmbedId, Path};
 
 use crate::image::Images;
@@ -122,8 +122,9 @@ fn EmbedView(editor: Signal<Editor>, path: Path, id: EmbedId) -> Element {
     if embed.nested().is_some() {
         let mut inner = path;
         inner.push(id);
+        let comment = embed.as_any().is::<Comment>();
         return rsx! {
-            BoxView { editor, path: inner, id }
+            BoxView { editor, path: inner, id, comment }
         };
     }
     if let Some(img) = embed.as_any().downcast_ref::<Image>() {
@@ -151,12 +152,13 @@ fn EmbedView(editor: Signal<Editor>, path: Path, id: EmbedId) -> Element {
 }
 
 #[component]
-fn BoxView(editor: Signal<Editor>, path: Path, id: EmbedId) -> Element {
+fn BoxView(editor: Signal<Editor>, path: Path, id: EmbedId, comment: bool) -> Element {
     let here = path.clone();
     let active = use_memo(move || editor.read().selection().path.starts_with(&here));
     rsx! {
         div {
             class: "em-embed em-box",
+            class: if comment { "em-comment" },
             class: if active() { "em-active" },
             "data-embed": id.index(),
             DocView { editor, path }

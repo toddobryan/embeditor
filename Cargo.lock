@@ -1550,6 +1550,7 @@ dependencies = [
  "dioxus",
  "embeditor-core",
  "embeditor-dioxus",
+ "embeditor-wxme",
  "rfd",
  "tempfile",
 ]
@@ -1562,6 +1563,18 @@ dependencies = [
  "dioxus",
  "embeditor-core",
  "serde",
+]
+
+[[package]]
+name = "embeditor-wxme"
+version = "0.1.0"
+dependencies = [
+ "base64 0.22.1",
+ "embeditor-core",
+ "png 0.18.1",
+ "serde_json",
+ "tempfile",
+ "thiserror 2.0.24",
 ]
 
 [[package]]

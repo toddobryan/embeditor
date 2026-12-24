@@ -61,6 +61,8 @@
   border-radius: 4px;
   background: var(--em-box-bg);
 }
+.em-comment { border-style: dotted; }
+.em-comment > .em-doc { opacity: 0.75; }
 .em-box.em-active { border-color: var(--em-accent); }
 .em-text-block, .em-unknown {
   padding: 0 6px;

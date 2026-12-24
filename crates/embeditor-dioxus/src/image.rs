@@ -122,6 +122,7 @@ pub async fn insert_image(
         bytes: bytes.into(),
         width: (w * scale).round().max(1.0) as u32,
         height: (h * scale).round().max(1.0) as u32,
+        extra: Default::default(),
     };
     let name = match file_name.rsplit_once('.').map_or(file_name, |(n, _)| n) {
         "image" => "", // what browsers call a pasted image that isn't a file

@@ -52,6 +52,7 @@ body {{ margin: 24px; font: 15px/1.5 ui-monospace, Menlo, Consolas, "DejaVu Sans
 }}
 /* Shows a last line that is empty. */
 .box::after {{ content: "\200b"; }}
+.comment {{ border-style: dotted; opacity: 0.75; }}
 .text {{ font-family: system-ui, sans-serif; }}
 .unknown {{ border-style: dashed; }}
 img {{ vertical-align: text-bottom; margin: 0 2px; }}

@@ -24,6 +24,7 @@ fn sample() -> Editor {
             bytes: include_bytes!("../cat.svg").as_slice().into(),
             width: 64,
             height: 64,
+            extra: Default::default(),
         })
     };
     let mut ed = Editor::new(Document::new());

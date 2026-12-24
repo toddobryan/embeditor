@@ -60,8 +60,20 @@ doesn't know should refuse the file.
 | `kind` | `data` | Files | Meaning in source code |
 |---|---|---|---|
 | `image` | `file`, `mime`, and display `width` and `height` in pixels | the image, unmodified | an expression that loads the file |
+| `comment` | none | the same as `editor` | a comment |
 | `editor` | none | `text.txt` and `snips/`, exactly as at the top level | the code inside it |
 | `text-block` | none | `text.txt` | a string literal |
+
+An image's folder can have other files, which programs should keep. One is
+defined: `drawing.rktd` describes an image made with Racket's `2htdp/image`, as
+Racket itself saves it. The image beside it is only a picture of that, for
+programs other than Racket.
+
+Files converted from DrRacket can also have the kinds `racket-xml`,
+`racket-code`, and `racket-text` (boxes, with files like `editor`),
+`racket-image` and `racket-image-file` (images that couldn't be converted), and
+`wxme` (anything else, with its class and the original data). None of these has
+a settled meaning yet.
 
 ## Folders
 

@@ -31,8 +31,25 @@ enum Action {
 struct Opened {
     doc: Document,
     name: String,
+    /// Where to save it, unless the user should choose.
     #[cfg(feature = "desktop")]
-    place: Place,
+    place: Option<Place>,
+    message: String,
+}
+
+/// Read a file of any kind we know. If it's from DrRacket, also returns what
+/// to say about that.
+fn read(bytes: &[u8]) -> Result<(Document, Option<String>), String> {
+    if !embeditor_wxme::is_wxme(bytes) {
+        let doc = load(bytes, &EmbedRegistry::with_builtins()).map_err(|e| e.to_string())?;
+        return Ok((doc, None));
+    }
+    let converted = embeditor_wxme::convert(bytes).map_err(|e| e.to_string())?;
+    let mut message = "Converted from DrRacket. Saving makes a new copy.".to_owned();
+    for note in converted.notes {
+        message += &format!(" Note: {note}.");
+    }
+    Ok((converted.document, Some(message)))
 }
 
 pub fn use_files(editor: Signal<Editor>, message: Signal<String>) -> Files {
@@ -102,8 +119,8 @@ impl Files {
                 self.editor.write().set_document(opened.doc);
                 self.name.set(opened.name);
                 #[cfg(feature = "desktop")]
-                self.place.set(Some(opened.place));
-                self.message.set(String::new());
+                self.place.set(opened.place);
+                self.message.set(opened.message);
             }
             #[cfg(feature = "desktop")]
             Action::Close => {
@@ -117,15 +134,20 @@ impl Files {
     async fn open_file(mut self, file: FileData) {
         let name = file.name();
         let doc = match file.read_bytes().await {
-            Ok(bytes) => load(&bytes, &EmbedRegistry::with_builtins()).map_err(|e| e.to_string()),
+            Ok(bytes) => read(&bytes),
             Err(e) => Err(e.to_string()),
         };
         match doc {
-            Ok(doc) => self.begin(Action::Open(Opened {
+            Ok((doc, message)) => self.begin(Action::Open(Opened {
+                // Never save over a file from DrRacket.
                 #[cfg(feature = "desktop")]
-                place: Place::of_file(file.path(), &doc),
+                place: match message {
+                    None => Some(Place::of_file(file.path(), &doc)),
+                    Some(_) => None,
+                },
                 doc,
                 name,
+                message: message.unwrap_or_default(),
             })),
             Err(e) => self.message.set(format!("Can't open {name}: {e}")),
         }
@@ -188,7 +210,8 @@ impl Files {
             Ok(doc) => self.begin(Action::Open(Opened {
                 doc,
                 name: dir.file_name(),
-                place: Place::Folder(dir.path().to_owned()),
+                place: Some(Place::Folder(dir.path().to_owned())),
+                message: String::new(),
             })),
             Err(e) => {
                 let dir = dir.path().display();
