@@ -13,11 +13,11 @@
 
 use std::collections::HashMap;
 
-use base64::Engine;
-use base64::prelude::BASE64_STANDARD;
 use dioxus::prelude::*;
 use embeditor_core::builtin::{Image, TextBlock};
 use embeditor_core::{Document, Editor, EmbedId, Path};
+
+use crate::image::Images;
 
 /// Identifies a document within its editor, e.g. `r-0-3`.
 pub fn path_key(path: &[EmbedId]) -> String {
@@ -110,6 +110,7 @@ fn LineView(editor: Signal<Editor>, path: Path, text: String) -> Element {
 #[component]
 fn EmbedView(editor: Signal<Editor>, path: Path, id: EmbedId) -> Element {
     let key = id.index();
+    let images = use_context::<Images>();
     // Within a generation an id always means the same object, and boxes
     // follow their own contents, so there's no need to subscribe.
     let ed = editor.peek();
@@ -126,17 +127,12 @@ fn EmbedView(editor: Signal<Editor>, path: Path, id: EmbedId) -> Element {
         };
     }
     if let Some(img) = embed.as_any().downcast_ref::<Image>() {
-        let src = format!(
-            "data:{};base64,{}",
-            img.mime,
-            BASE64_STANDARD.encode(&img.bytes)
-        );
-        // The size is known up front, so lines don't move as images load.
+        // page.js fills in the source. The size is known up front, so lines don't move as images load.
         return rsx! {
             img {
                 class: "em-embed em-image",
                 "data-embed": key,
-                src,
+                "data-image": images.key(img),
                 width: img.width,
                 height: img.height,
                 alt: "Embedded image",

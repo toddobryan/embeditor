@@ -1,0 +1,107 @@
+//! Where the desktop app keeps a document: a folder, or the plain text or zip
+//! file it was opened from.
+
+use std::fs;
+use std::path::{Path, PathBuf};
+
+use embeditor_core::{Document, EmbedRegistry, archive_files, folder};
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum Place {
+    Folder(PathBuf),
+    File { path: PathBuf, zip: bool },
+}
+
+impl Place {
+    pub fn path(&self) -> &Path {
+        match self {
+            Self::Folder(path) | Self::File { path, .. } => path,
+        }
+    }
+
+    pub fn of_file(path: PathBuf, doc: &Document) -> Self {
+        let zip = archive_files(doc).is_some();
+        Self::File { path, zip }
+    }
+}
+
+pub fn open(dir: &Path) -> Result<Document, String> {
+    if !folder::is_document(dir) {
+        return Err("there is no embeditor document in that folder".into());
+    }
+    folder::load(dir, &EmbedRegistry::with_builtins()).map_err(|e| e.to_string())
+}
+
+/// Save a document where it came from. Returns false, having done nothing, if
+/// that's a file that can no longer hold it: a source file shouldn't turn into
+/// a zip because a snip was added.
+pub fn save(doc: &Document, place: &Place) -> Result<bool, String> {
+    match place {
+        Place::Folder(dir) => folder::save(doc, dir).map_err(|e| e.to_string())?,
+        Place::File { path, zip } => {
+            if archive_files(doc).is_some() != *zip {
+                return Ok(false);
+            }
+            fs::write(path, embeditor_core::save(doc)).map_err(|e| e.to_string())?;
+        }
+    }
+    Ok(true)
+}
+
+/// Save a document to a folder that must be empty or not exist yet.
+pub fn save_new(doc: &Document, dir: &Path) -> Result<Place, String> {
+    if fs::read_dir(dir).is_ok_and(|mut entries| entries.next().is_some()) {
+        return Err("that folder isn't empty; choose or make an empty one".into());
+    }
+    folder::save(doc, dir).map_err(|e| e.to_string())?;
+    Ok(Place::Folder(dir.to_owned()))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use embeditor_core::builtin::TextBlock;
+
+    fn with_snip() -> Document {
+        let mut doc = Document::from_plain_text("ab");
+        let text = "hi".into();
+        doc.insert_embed(1, Box::new(TextBlock { text })).unwrap();
+        doc
+    }
+
+    #[test]
+    fn folders_open_and_save() {
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = tmp.path().join("program");
+        let place = save_new(&with_snip(), &dir).unwrap();
+        assert_eq!(place, Place::Folder(dir.clone()));
+        let mut doc = open(&dir).unwrap();
+        doc.insert_text(0, "new ");
+        assert_eq!(save(&doc, &place), Ok(true));
+        let text = open(&dir).unwrap().text().to_string();
+        assert_eq!(text, doc.text().to_string());
+    }
+
+    #[test]
+    fn a_new_document_never_replaces_anything() {
+        let tmp = tempfile::tempdir().unwrap();
+        save_new(&with_snip(), tmp.path()).unwrap();
+        let before = open(tmp.path()).unwrap().text().to_string();
+        assert!(save_new(&Document::new(), tmp.path()).is_err());
+        assert_eq!(open(tmp.path()).unwrap().text().to_string(), before);
+        assert!(open(&tmp.path().join("snips")).is_err());
+    }
+
+    #[test]
+    fn a_source_file_never_becomes_a_zip() {
+        let tmp = tempfile::tempdir().unwrap();
+        let path = tmp.path().join("a.rkt");
+        let mut doc = Document::from_plain_text("(f)");
+        let place = Place::of_file(path.clone(), &doc);
+        assert_eq!(save(&doc, &place), Ok(true));
+        doc.insert_embed(0, Box::new(TextBlock { text: "".into() }))
+            .unwrap();
+        assert_eq!(save(&doc, &place), Ok(false));
+        assert_eq!(fs::read_to_string(path).unwrap(), "(f)");
+    }
+}

@@ -7,7 +7,13 @@ edition.workspace = true
 embeditor-core.workspace = true
 embeditor-dioxus.workspace = true
 dioxus = "0.7.10"
+base64 = "0.22"
+# The version and settings Dioxus uses for its own file dialogs.
+rfd = { version = "0.17", default-features = false, features = ["xdg-portal"], optional = true }
+
+[dev-dependencies]
+tempfile = "3"
 
 [features]
 web = ["dioxus/web"]
-desktop = ["dioxus/desktop"]
+desktop = ["dioxus/desktop", "dep:rfd"]

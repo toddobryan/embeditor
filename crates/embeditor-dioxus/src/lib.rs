@@ -14,14 +14,16 @@
 //! other.
 
 mod command;
+mod image;
 mod view;
 
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use dioxus::prelude::*;
-use embeditor_core::{Editor, Pos};
+use embeditor_core::{Editor, ExportCtx, Pos};
 
 pub use embeditor_core as core;
+pub use image::insert_image_file;
 
 /// Styles for the component. [`EditorView`] includes them itself.
 pub const STYLE: &str = include_str!("style.css");
@@ -39,6 +41,8 @@ fn line_col(ed: &Editor, pos: &Pos) -> String {
 pub fn EditorView(
     /// Read it to follow changes, write to it to run commands.
     editor: Signal<Editor>,
+    /// Target language, which decides how embeds are copied as plain text.
+    language: String,
     /// Accessible name.
     #[props(default = "Code editor".into())]
     label: String,
@@ -48,6 +52,7 @@ pub fn EditorView(
         format!("embeditor-{}", NEXT.fetch_add(1, Ordering::Relaxed))
     });
     let ack = use_signal(|| 0);
+    let images = use_context_provider(image::Images::default);
 
     let mut page = use_signal(|| None::<document::Eval>);
     let target = id.clone();
@@ -56,12 +61,14 @@ pub fn EditorView(
         if let Err(e) = eval.send(&target) {
             error!("can't start the editor: {e}");
         }
+        images.connect(eval);
         page.set(Some(eval));
-        spawn(command::follow(eval, editor, ack));
+        let ctx = ExportCtx::new(language.clone());
+        spawn(command::follow(eval, editor, ack, ctx));
     });
     use_drop(move || {
         if let Some(page) = *page.peek() {
-            // Any message makes the script finish.
+            // An empty message makes the script finish.
             let _ = page.send(());
         }
     });

@@ -8,6 +8,7 @@ crate layout, and `FORMAT.md` for the file format.
 
 ```bash
 cargo test -p embeditor-core
+cargo test -p embeditor-demo-dioxus --features desktop    # opening and saving
 cargo clippy --workspace --all-targets --target wasm32-unknown-unknown
 cargo fmt --all
 cd crates/demo-dioxus && dx serve --platform web       # or --platform desktop
@@ -66,8 +67,20 @@ format). Don't change `eddy` from here.
 - **Speed** (optimized, this Linux machine, 2026-12-23): Rust's reply takes about
   1 ms on the desktop, 4 ms with 2,000 lines. Desktop updates are then applied at
   the next screen refresh.
-- **Not ported yet:** copying, pasting snips and images, inserting images, and
-  opening and saving. Pasting plain text works.
+- **Copying takes a round trip.** The clipboard can only be filled during a copy
+  event, so `page.js` asks Rust for the clip, then starts a copy itself. The
+  queue waits meanwhile, so a cut deletes only what was copied.
+- **Images are sent to the page once each**, by key (`image.rs`), not in the
+  elements, which are redrawn on every edit to their line.
+- **Desktop saving** (`demo-dioxus/src/folder.rs`): a source file opened on its
+  own is never turned into a zip; once it has snips, Save asks for a folder.
+  *Save as* only accepts an empty folder.
+- **Tested** on Linux with real keys and clipboard, in Chrome, Firefox, and the
+  desktop app. Not yet tried: input methods, the desktop's file dialogs, Safari,
+  Windows, and macOS. (Firefox's headless clipboard drops our format; a real
+  window doesn't.)
+- **Left to do:** remove the Leptos crates and rewrite the README. Neither
+  version warns about unsaved changes.
 
 ## Things to know
 

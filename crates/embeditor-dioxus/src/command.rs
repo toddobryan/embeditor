@@ -1,10 +1,44 @@
-//! What the page asks the editor to do. `page.js` builds these.
+//! Messages between Rust and `page.js`: what the page asks the editor to do,
+//! and what it gets back.
 
+use base64::Engine;
+use base64::prelude::BASE64_STANDARD;
 use dioxus::prelude::*;
-use embeditor_core::{Editor, Pos, editor::line_end};
-use serde::Deserialize;
+use embeditor_core::{Clip, Editor, EmbedRegistry, ExportCtx, Pos, editor::line_end};
+use serde::{Deserialize, Serialize};
 
+use crate::image::insert_image;
 use crate::view::parse_path_key;
+
+/// Sent to the page.
+#[derive(Serialize)]
+#[serde(tag = "type", rename_all = "camelCase")]
+pub enum Reply<'a> {
+    /// Answers [`Command::Copy`]. `None` if nothing was selected.
+    Clip { clip: Option<PageClip> },
+    /// Bytes for the `img` elements with this `data-image`.
+    Image {
+        key: usize,
+        mime: &'a str,
+        data: String,
+    },
+}
+
+/// A [`Clip`] with `rich` in base64, since clipboard data must be text.
+#[derive(Serialize)]
+pub struct PageClip {
+    plain: String,
+    rich: String,
+}
+
+impl From<Clip> for PageClip {
+    fn from(clip: Clip) -> Self {
+        Self {
+            plain: clip.plain,
+            rich: BASE64_STANDARD.encode(clip.rich),
+        }
+    }
+}
 
 #[derive(Debug, Deserialize)]
 pub struct Message {
@@ -66,6 +100,21 @@ pub enum Command {
         pos: PagePos,
     },
     SelectAll,
+    /// Send back the selection. The page asks for it to be deleted, if
+    /// cutting, once it's on the clipboard.
+    Copy,
+    DeleteSelection,
+    /// Either may be empty. `rich` is preferred.
+    Paste {
+        rich: String,
+        plain: String,
+    },
+    /// `data` is base64.
+    PasteImage {
+        name: String,
+        mime: String,
+        data: String,
+    },
     ExitBox,
     Undo,
     Redo,
@@ -92,8 +141,9 @@ impl PagePos {
     }
 }
 
-/// Apply a command. `drag` holds where the current mouse drag began.
-pub fn run(command: Command, ed: &mut Editor, drag: &mut Option<Pos>) {
+/// Apply a command that needs only the editor. `drag` holds where the current
+/// mouse drag began.
+fn run(command: Command, ed: &mut Editor, drag: &mut Option<Pos>) {
     match command {
         Command::Text { text } => ed.type_text(&text),
         Command::Newline => ed.newline(),
@@ -134,6 +184,18 @@ pub fn run(command: Command, ed: &mut Editor, drag: &mut Option<Pos>) {
             }
         }
         Command::SelectAll => ed.select_all(),
+        Command::DeleteSelection => ed.delete_selection(),
+        Command::Paste { rich, plain } => {
+            let pasted = !rich.is_empty()
+                && BASE64_STANDARD.decode(rich).is_ok_and(|rich| {
+                    ed.paste_rich(&rich, &EmbedRegistry::with_builtins())
+                        .is_ok()
+                });
+            if !pasted && !plain.is_empty() {
+                ed.paste_plain(&plain);
+            }
+        }
+        Command::Copy | Command::PasteImage { .. } => unreachable!("handled by `follow`"),
         Command::ExitBox => {
             ed.exit_box();
         }
@@ -143,12 +205,36 @@ pub fn run(command: Command, ed: &mut Editor, drag: &mut Option<Pos>) {
 }
 
 /// Follow the page's commands until it stops sending them.
-pub async fn follow(mut page: document::Eval, mut editor: Signal<Editor>, mut ack: Signal<u64>) {
+pub async fn follow(
+    mut page: document::Eval,
+    mut editor: Signal<Editor>,
+    mut ack: Signal<u64>,
+    ctx: ExportCtx,
+) {
     let mut drag = None;
     loop {
         match page.recv::<Message>().await {
             Ok(Message { seq, command }) => {
-                run(command, &mut editor.write(), &mut drag);
+                match command {
+                    Command::Copy => {
+                        let clip = editor.peek().copy(&ctx).map(PageClip::from);
+                        if let Err(e) = page.send(Reply::Clip { clip }) {
+                            error!("can't copy: {e}");
+                        }
+                    }
+                    Command::PasteImage { name, mime, data } => {
+                        spawn(async move {
+                            let result = match BASE64_STANDARD.decode(data) {
+                                Ok(bytes) => insert_image(editor, &name, &mime, bytes).await,
+                                Err(e) => Err(e.to_string()),
+                            };
+                            if let Err(e) = result {
+                                warn!("can't paste the image: {e}");
+                            }
+                        });
+                    }
+                    command => run(command, &mut editor.write(), &mut drag),
+                }
                 ack.set(seq);
             }
             Err(e) => {

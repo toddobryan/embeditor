@@ -25,11 +25,14 @@ caret.className = "em-caret";
 // date, and later jobs wait behind them.
 let seq = 0;
 const jobs = [];
+// While Rust prepares a copy, everything waits, so that a cut deletes what was
+// copied and nothing typed since.
+let copying = null;
 
 const send = (type, args) => dioxus.send({ seq: ++seq, command: { type, ...args } });
 
 function pump() {
-  while (jobs.length && (!jobs[0].measures || Number(content.dataset.ack) >= seq)) {
+  while (jobs.length && !copying && (!jobs[0].measures || Number(content.dataset.ack) >= seq)) {
     jobs.shift().run();
   }
 }
@@ -247,9 +250,22 @@ function reveal(r) {
 }
 
 function update() {
+  showImages();
   const r = draw();
   if (r) reveal(r);
   pump();
+}
+
+// Object URLs by data-image.
+const images = new Map();
+
+function showImages() {
+  for (const img of root.querySelectorAll("img[data-image]:not([src])")) {
+    const url = images.get(Number(img.dataset.image));
+    if (!url) continue;
+    img.decoding = "sync"; // so that redrawing a line doesn't make it flicker
+    img.src = url;
+  }
 }
 
 // This runs after a whole update to the page but before it's painted.
@@ -344,8 +360,83 @@ function onKey(ev) {
       return command("redo"), true;
     case "a":
       return command("selectAll"), true;
+    case "c":
+    case "x":
+      if (ev.shiftKey) return false;
+      return copy(ev.key.toLowerCase() === "x"), true;
   }
   return false;
+}
+
+// The clipboard can only be filled during a copy event, and Rust can't answer
+// that fast. So we ask Rust first, and when it replies, start a copy ourselves.
+const RICH = "application/x-embeditor";
+let clip = null;
+
+function copy(cut) {
+  enqueue({
+    run() {
+      copying = { cut };
+      send("copy");
+    },
+  });
+}
+
+function finishCopy(received) {
+  const { cut } = copying;
+  if (received && fillClipboard(received) && cut) send("deleteSelection");
+  copying = null;
+  pump();
+}
+
+function fillClipboard(received) {
+  clip = received;
+  // Some browsers copy only if something is selected.
+  input.value = " ";
+  input.select();
+  document.execCommand("copy");
+  input.value = "";
+  const done = !clip;
+  clip = null;
+  return done;
+}
+
+for (const type of ["copy", "cut"]) {
+  input.addEventListener(type, (ev) => {
+    ev.preventDefault();
+    if (!clip) return copy(type === "cut"); // from a menu, say
+    ev.clipboardData.setData("text/plain", clip.plain);
+    ev.clipboardData.setData(RICH, clip.rich);
+    clip = null;
+  });
+}
+
+input.addEventListener("paste", (ev) => {
+  ev.preventDefault();
+  const rich = ev.clipboardData.getData(RICH);
+  const plain = ev.clipboardData.getData("text/plain");
+  if (rich || plain) return command("paste", { rich, plain });
+  const file = Array.from(ev.clipboardData.files).find((f) => f.type.startsWith("image/"));
+  if (file) pasteImage(file, file.name);
+  // On Linux, a desktop app's web view leaves images out of the event. (In a
+  // browser, asking this way would make it ask the user for permission.)
+  else if (window.ipc) pasteImageFromSystem();
+});
+
+async function pasteImageFromSystem() {
+  for (const item of (await navigator.clipboard?.read()) ?? []) {
+    const type = item.types.find((t) => t.startsWith("image/"));
+    if (type) return pasteImage(await item.getType(type), "");
+  }
+}
+
+function pasteImage(blob, name) {
+  const reader = new FileReader();
+  reader.onload = () => {
+    const data = reader.result.slice(reader.result.indexOf(",") + 1);
+    command("pasteImage", { name, mime: blob.type, data });
+  };
+  reader.readAsDataURL(blob);
 }
 
 // Take whatever the browser put in the textarea.
@@ -401,7 +492,19 @@ content.addEventListener("pointermove", (ev) => {
   if (dragging && ev.buttons & 1) mouse("drag", ev);
 });
 
-// Rust sends something when the component goes away.
-await dioxus.recv();
+// ---- messages from Rust ----
+
+for (;;) {
+  const message = await dioxus.recv();
+  if (!message) break; // the component has gone away
+  if (message.type === "clip") {
+    finishCopy(message.clip);
+  } else if (message.type === "image") {
+    const bytes = Uint8Array.from(atob(message.data), (c) => c.charCodeAt(0));
+    images.set(message.key, URL.createObjectURL(new Blob([bytes], { type: message.mime })));
+    showImages();
+  }
+}
 changes.disconnect();
 resizes.disconnect();
+images.forEach((url) => URL.revokeObjectURL(url));
