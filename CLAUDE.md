@@ -94,6 +94,10 @@ format). Don't change `eddy` from here.
 - **Copying takes a round trip.** The clipboard can only be filled during a copy
   event, so `page.js` asks Rust for the clip, then starts a copy itself. The
   queue waits meanwhile, so a cut deletes only what was copied.
+- **Pasting from DrRacket** (`demo/src/clipboard.rs`): its plain text has only a
+  dot for each image, but it also copies WXME, which pages can't see. So on the
+  desktop, `EditorView`'s `paste_from` asks GTK for it and converts it. Only
+  written for Linux.
 - **Images are sent to the page once each**, by key (`image.rs`), not in the
   elements, which are redrawn on every edit to their line.
 - **Desktop saving** (`demo/src/folder.rs`): a source file opened on its
@@ -161,5 +165,18 @@ times, a letter took 60 ms to appear in Chrome.
 
 ## Next
 
-Not decided. Candidates: drawing only the visible lines, and syntax highlighting.
-The README lists everything not done.
+Not decided. Candidates: drawing only the visible lines, syntax highlighting, and
+Copy for Web. The README lists everything not done.
+
+**Copy for Web** (the maintainer's idea, not started): a command in DrRacket whose
+copies keep their images when pasted in a browser. Pages can't see WXME on the
+clipboard, but they can read HTML, so the WXME would go inside that.
+- In DrRacket: a Quickscript script, which comes with DrRacket and adds to its
+  *Scripts* menu. It would set a `clipboard-client%` with the types `TEXT`, `WXME`,
+  and `text/html`, the last being `<pre data-wxme="BASE64">`, so that the copy
+  can still be pasted anywhere.
+- In the editor: on pasting, `page.js` would look for `data-wxme` in the HTML, and
+  the demo would convert it with `embeditor-wxme`.
+- Tried on 2026-12-24 on Linux: a program's 1.49 MB of WXME reached a page
+  unchanged in Chrome and Firefox. Not tried: Safari, and Windows and macOS,
+  which have other names for the HTML format.

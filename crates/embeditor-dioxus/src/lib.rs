@@ -18,10 +18,11 @@ mod fonts;
 mod image;
 mod view;
 
+use std::pin::Pin;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use dioxus::prelude::*;
-use embeditor_core::{Editor, ExportCtx, Pos};
+use embeditor_core::{Document, Editor, ExportCtx, Pos};
 
 pub use embeditor_core as core;
 pub use image::insert_image_file;
@@ -30,6 +31,10 @@ pub use image::insert_image_file;
 pub const STYLE: &str = include_str!("style.css");
 
 const PAGE_JS: &str = include_str!("page.js");
+
+/// Finds what another program put on the clipboard, if the page can't see it or
+/// it needs converting.
+pub type PasteSource = Callback<(), Pin<Box<dyn Future<Output = Option<Document>>>>>;
 
 /// See [`change_text_size`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -70,6 +75,10 @@ pub fn EditorView(
     /// Accessible name.
     #[props(default = "Code editor".into())]
     label: String,
+    /// Asked first when pasting text that wasn't copied from an editor. If it
+    /// has nothing, the text is pasted.
+    #[props(default)]
+    paste_from: Option<PasteSource>,
 ) -> Element {
     let id = use_hook(|| {
         static NEXT: AtomicU64 = AtomicU64::new(0);
@@ -88,7 +97,7 @@ pub fn EditorView(
         images.connect(eval);
         page.set(Some(eval));
         let ctx = ExportCtx::new(language.clone());
-        spawn(command::follow(eval, editor, ack, ctx));
+        spawn(command::follow(eval, editor, ack, ctx, paste_from));
     });
     use_drop(move || {
         if let Some(page) = *page.peek() {

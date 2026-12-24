@@ -515,16 +515,17 @@ impl Editor {
         registry: &EmbedRegistry,
     ) -> Result<(), FormatError> {
         let doc = format::load(bytes, registry)?;
+        self.paste_document(&doc).map_err(|e| FormatError::Load {
+            id: "clipboard".into(),
+            message: e.to_string(),
+        })
+    }
+
+    /// Paste everything in another document.
+    pub fn paste_document(&mut self, doc: &Document) -> Result<(), DocError> {
         let frag = doc.copy(0..doc.len_chars());
         let path = self.sel.path.clone();
-        let raw = self
-            .doc_at_mut(&path)
-            .expect("valid path")
-            .import(&frag)
-            .map_err(|e| FormatError::Load {
-                id: "clipboard".into(),
-                message: e.to_string(),
-            })?;
+        let raw = self.doc_at_mut(&path).expect("valid path").import(&frag)?;
         self.replace_selection(raw, Kind::Other);
         Ok(())
     }

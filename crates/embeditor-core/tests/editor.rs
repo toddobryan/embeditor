@@ -415,3 +415,16 @@ fn other_text_is_left_alone() {
     ed.complete_name();
     assert_eq!(src(&ed), "\\lambda");
 }
+
+#[test]
+fn a_document_is_pasted_in_one_step() {
+    let source = boxed();
+    let mut ed = Editor::new(Document::from_plain_text("ab"));
+    ed.move_right(false, true);
+    ed.paste_document(source.root()).unwrap();
+    assert_eq!(src(&ed), "(f x)b");
+    ed.undo();
+    assert_eq!(src(&ed), "ab");
+    ed.redo();
+    assert_eq!(src(&ed), "(f x)b");
+}

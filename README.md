@@ -28,7 +28,7 @@ suit Git. Both ask before discarding unsaved changes.
 | Escape | Leave the current box. In the outermost document, let the next Tab leave the editor |
 | Backspace in an empty box | Remove the box |
 | Ctrl+A | Select the box's contents, then the enclosing document |
-| Ctrl+C, Ctrl+X, Ctrl+V | Copy, cut, paste. Other programs get plain code. You can paste images |
+| Ctrl+C, Ctrl+X, Ctrl+V | Copy, cut, paste. Other programs get plain code. You can paste images. Copies from DrRacket keep their images and boxes in the desktop app on Linux, but not in a browser, which can't see them |
 | Ctrl+Z, Ctrl+Shift+Z or Ctrl+Y | Undo, redo |
 | Ctrl+plus, Ctrl+minus, Ctrl+0 | Larger, smaller, or normal text. In a browser, these zoom the page, and the buttons change only the text |
 | `\lambda`, then Alt+\ | λ. The names are DrRacket's and more of LaTeX's, listed in `crates/embeditor-core/src/names.rs`. The start of a name is enough if only one fits. Also `\R` or `\bR` for ℝ, `\^2` for ², `\_1` for ₁, and `\frac12` for ½ |
@@ -131,6 +131,9 @@ supply their own views or registries to the component.
 - Making comment boxes in the editor. They only come from converted files.
 - Naming boxes from the editor. For now, rename the box's folder.
 - A way to embed the editor in pages not written with Dioxus.
+- Pasting images and boxes from DrRacket in a browser, and in the desktop app on
+  Windows and macOS. For browsers, DrRacket would need a script that copies them
+  in a form that pages can read.
 - Drawing only the visible lines; every line is in the page now, so files of
   thousands of lines are slow on older computers.
 - Touch selection, screen reader support, line wrapping, and right-to-left text.

@@ -7,6 +7,7 @@ use dioxus::prelude::*;
 use embeditor_core::{Clip, Editor, EmbedRegistry, ExportCtx, Pos, editor::line_end};
 use serde::{Deserialize, Serialize};
 
+use crate::PasteSource;
 use crate::image::insert_image;
 use crate::view::parse_path_key;
 
@@ -212,6 +213,7 @@ pub async fn follow(
     mut editor: Signal<Editor>,
     mut ack: Signal<u64>,
     ctx: ExportCtx,
+    paste_from: Option<PasteSource>,
 ) {
     let mut drag = None;
     loop {
@@ -234,6 +236,18 @@ pub async fn follow(
                                 warn!("can't paste the image: {e}");
                             }
                         });
+                    }
+                    Command::Paste { rich, plain } => {
+                        let doc = match paste_from {
+                            Some(source) if rich.is_empty() => source.call(()).await,
+                            _ => None,
+                        };
+                        let pasted =
+                            doc.is_some_and(|doc| editor.write().paste_document(&doc).is_ok());
+                        if !pasted {
+                            let command = Command::Paste { rich, plain };
+                            run(command, &mut editor.write(), &mut drag);
+                        }
                     }
                     command => run(command, &mut editor.write(), &mut drag),
                 }

@@ -1551,6 +1551,8 @@ dependencies = [
  "embeditor-core",
  "embeditor-dioxus",
  "embeditor-wxme",
+ "futures-channel",
+ "gtk",
  "rfd",
  "tempfile",
 ]

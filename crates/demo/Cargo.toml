@@ -13,9 +13,14 @@ base64 = "0.22"
 # The version and settings Dioxus uses for its own file dialogs.
 rfd = { version = "0.17", default-features = false, features = ["xdg-portal"], optional = true }
 
+[target.'cfg(target_os = "linux")'.dependencies]
+futures-channel = { version = "0.3", optional = true }
+# The version Dioxus uses.
+gtk = { version = "0.18", optional = true }
+
 [dev-dependencies]
 tempfile = "3"
 
 [features]
 web = ["dioxus/web"]
-desktop = ["dioxus/desktop", "dep:rfd"]
+desktop = ["dioxus/desktop", "dep:rfd", "dep:futures-channel", "dep:gtk"]

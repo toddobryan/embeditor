@@ -2,6 +2,8 @@
 //! views of the exported source and the saved file. The desktop version opens
 //! and saves folders; the web version, zips.
 
+#[cfg(all(feature = "desktop", target_os = "linux"))]
+mod clipboard;
 mod files;
 #[cfg(feature = "desktop")]
 mod folder;
@@ -12,7 +14,7 @@ use embeditor_core::builtin::Image;
 use embeditor_core::{
     Document, Editor, EmbedRegistry, ExportCtx, Pos, archive_files, export, load, save,
 };
-use embeditor_dioxus::{EditorView, TextSize, change_text_size, insert_image_file};
+use embeditor_dioxus::{EditorView, PasteSource, TextSize, change_text_size, insert_image_file};
 use files::{FileButtons, FilePicker, UnsavedDialog, use_files};
 
 const LANGUAGE: &str = "racket";
@@ -63,6 +65,12 @@ fn App() -> Element {
     let mut editor = use_signal(sample);
     let mut message = use_signal(String::new);
     let files = use_files(editor, message);
+    #[cfg(all(feature = "desktop", target_os = "linux"))]
+    let paste_from: Option<PasteSource> = Some(use_callback(move |()| {
+        Box::pin(clipboard::from_drracket(message)) as _
+    }));
+    #[cfg(not(all(feature = "desktop", target_os = "linux")))]
+    let paste_from: Option<PasteSource> = None;
     let revision = use_memo(move || editor.read().revision());
     let exported = use_memo(move || {
         revision();
@@ -120,7 +128,7 @@ fn App() -> Element {
                 span { role: "status", "{message}" }
             }
             div { class: "editor",
-                EditorView { editor, language: LANGUAGE }
+                EditorView { editor, language: LANGUAGE, paste_from }
             }
             div { class: "panes",
                 section {
