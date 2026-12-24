@@ -8,11 +8,12 @@ A document takes one of three forms:
 | Form | Use |
 |---|---|
 | Plain text file | Any document with no snips. It's an ordinary source file. |
-| Zip archive | A document with snips, as a single file for sharing. |
+| Zip archive, `.mbdz` | A document with snips, as a single file for sharing. |
 | Folder | The archive's contents unpacked, for version control. |
 
 A program can tell a zip from plain text by its first four bytes, `PK\x03\x04`.
-No file extension has been settled on.
+It should go by those, not by the name. To unpack a `.mbdz` file with a program
+that only accepts `.zip`, rename it.
 
 ## Contents
 
@@ -69,10 +70,16 @@ doesn't know should refuse the file.
 | `editor` | none | `text.txt` and `snips/`, exactly as at the top level | the code inside it |
 | `text-block` | none | `text.txt` | a string literal |
 
-An image's folder can have other files, which programs should keep. One is
-defined: `drawing.rktd` describes an image made with Racket's `2htdp/image`, as
-Racket itself saves it. The image beside it is only a picture of that, for
-programs other than Racket.
+An image's folder can have other files, which programs should keep. Two are
+defined:
+
+- `drawing.rktd` describes an image made with Racket's `2htdp/image`, as Racket
+  itself saves it. The image beside it is only a picture of that, for programs
+  other than Racket.
+- `copy.png` is the same image as a PNG, at its natural size. Racket can only
+  load PNG, JPEG, GIF, and BMP files, so exported Racket programs use the copy
+  of any other kind, such as SVG. A program that inserts one should add a copy,
+  and one that replaces the image must replace or remove the copy.
 
 Files converted from DrRacket can also have the kinds `racket-xml`,
 `racket-code`, and `racket-text` (boxes, with files like `editor`),

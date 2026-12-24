@@ -18,4 +18,7 @@
     [(regexp-match? #rx"[.]rktd$" name) (snipclass-bytes->image (file->bytes file))]
     [(regexp-match? #rx"[.](png|jpg|gif|bmp)$" name) (bitmap/file file)]
     ;; Otherwise bitmap/file would give a tiny blank image.
-    [else (error 'embeditor-image "Racket can't load this kind of image: ~a" name)]))
+    [else
+     (error 'embeditor-image
+            "Racket can't load ~a, and it has no PNG copy; inserting it in embeditor again makes one"
+            name)]))

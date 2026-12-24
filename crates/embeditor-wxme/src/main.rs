@@ -5,7 +5,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
-use embeditor_core::{Document, ExportCtx, archive_files, export, folder};
+use embeditor_core::{Document, ExportCtx, ZIP_EXTENSION, archive_files, export, folder};
 use embeditor_wxme::{convert, is_wxme};
 
 const USAGE: &str = "\
@@ -16,7 +16,7 @@ becomes a folder of its own, named after the file. Given a folder, converts
 all such files in it and the folders inside it. Ordinary text files need no
 converting and are skipped.
 
-  --zip       Make a zip file of each program instead of a folder
+  --zip       Make a .mbdz file of each program, a zip, instead of a folder
   --program   Also put program.rkt in each folder, which Racket can run
   -o FOLDER   Put the results there instead of beside the originals
 ";
@@ -127,7 +127,7 @@ fn convert_file(
     };
     let to = match (options.zip, archive_files(&doc)) {
         (false, _) => to.with_extension(""),
-        (true, Some(_)) => to.with_extension("zip"),
+        (true, Some(_)) => to.with_extension(ZIP_EXTENSION),
         // Without snips it's just text, but mustn't replace the original.
         (true, None) => to.with_extension("text.rkt"),
     };

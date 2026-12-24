@@ -24,6 +24,10 @@ Made by the maintainer:
   editor, and the format published so others can write handlers.
 - Locally, a document is the unzipped folder, kept in Git. The zip can be
   recreated on save or open.
+- The zip's extension is `.mbdz` (`ZIP_EXTENSION`). A web search on 2026-12-24
+  found no other use of it. Wilcom embroidery software uses `.emb`, and Moodle's
+  course backups `.mbz`. Files are recognized by their contents, so documents
+  named `.zip` still open.
 - New snips get random unused numbers, so that Git branches which each add snips
   rarely collide. Tests must look ids up, not assume them.
 - A snip's folder is its number, then an optional name: `snips/F3A91-cat/`. Only
@@ -41,14 +45,16 @@ Proposed by Claude and built, but not specifically confirmed:
 - Exporting a box gives the code inside it. The demo's language is Racket.
 - Images made with `2htdp/image` are converted to SVG with Racket's description
   kept beside it. Racket can't load SVG, so its export uses the description.
+- SVG, WebP, and AVIF images get a PNG copy, `copy.png`, when they're inserted,
+  because Racket can't load them. The web view makes it: that needs no library
+  and draws text in the computer's own fonts. An image inserted before
+  2026-12-24 has none, so its exported program stops with an error.
 - Exported Racket programs load images through `embeditor-images.rkt`, a
   generated file saved with the document (`racket.rs`), because the teaching
   languages can't call what's needed. It's required on the `#lang` line, so that
   line numbers in Racket's errors still match the editor's.
 
 Open:
-- The file extension. `.emb` is out: Wilcom embroidery software uses it.
-  `.embeditor` was suggested but not checked. The demo saves `program.zip`.
 - Which language or languages to support, and which snips matter most after
   boxes and images.
 

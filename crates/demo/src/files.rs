@@ -2,6 +2,8 @@
 
 use dioxus::html::FileData;
 use dioxus::prelude::*;
+#[cfg(not(feature = "desktop"))]
+use embeditor_core::ZIP_EXTENSION;
 use embeditor_core::{Document, Editor, EmbedRegistry, load};
 
 #[cfg(feature = "desktop")]
@@ -172,15 +174,18 @@ impl Files {
             (zip, embeditor_core::save(editor.root()))
         };
         let name = self.name.peek().clone();
-        let stem = match name.rsplit_once('.') {
-            Some((stem, _)) => stem,
-            None if name.is_empty() => "program",
-            None => &name,
+        let (stem, extension) = match name.rsplit_once('.') {
+            Some((stem, extension)) => (stem, extension),
+            None if name.is_empty() => ("program", ZIP_EXTENSION),
+            None => (&*name, ""),
         };
-        let name = match (zip, name.strip_suffix(".zip")) {
-            (true, _) => format!("{stem}.zip"),
-            (false, None) if !name.is_empty() => name,
-            (false, _) => format!("{stem}.rkt"),
+        let name = if zip {
+            format!("{stem}.{ZIP_EXTENSION}")
+        } else if [ZIP_EXTENSION, "zip"].contains(&extension) {
+            // It's only text now.
+            format!("{stem}.rkt")
+        } else {
+            name
         };
         let page = document::eval(
             "const [name, data] = await dioxus.recv();

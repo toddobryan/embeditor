@@ -24,7 +24,12 @@ fn sample() -> Editor {
             bytes: include_bytes!("../cat.svg").as_slice().into(),
             width: 64,
             height: 64,
-            extra: Default::default(),
+            // Made by the editor when inserting the SVG.
+            extra: [(
+                Image::PNG_COPY.to_owned(),
+                include_bytes!("../cat.png").to_vec(),
+            )]
+            .into(),
         })
     };
     let mut ed = Editor::new(Document::new());

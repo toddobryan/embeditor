@@ -1,8 +1,8 @@
 //! Convert between the zip and folder forms of a document.
 //!
 //! ```text
-//! cargo run -p embeditor-core --example convert -- program.zip program/
-//! cargo run -p embeditor-core --example convert -- program/ program.zip
+//! cargo run -p embeditor-core --example convert -- program.mbdz program/
+//! cargo run -p embeditor-core --example convert -- program/ program.mbdz
 //! ```
 
 use std::path::Path;

@@ -29,4 +29,4 @@ pub use document::{DocError, Document, Fragment};
 pub use editor::{Clip, Editor, Path, Pos, Selection};
 pub use embed::{Embed, EmbedId, EmbedRegistry, UnknownEmbed, is_embed_char};
 pub use export::{ExportCtx, ExportError, Exported, SourceMap, export};
-pub use format::{FormatError, Parts, archive_files, load, save};
+pub use format::{FormatError, Parts, ZIP_EXTENSION, archive_files, load, save};

@@ -72,7 +72,8 @@ pub struct Image {
     pub bytes: Arc<[u8]>,
     pub width: u32,
     pub height: u32,
-    /// Other files that belong to it, like [`Image::RACKET_DRAWING`].
+    /// Other files that belong to it: [`Image::RACKET_DRAWING`] or
+    /// [`Image::PNG_COPY`], or any that we don't know.
     pub extra: Files,
 }
 
@@ -88,6 +89,26 @@ impl Image {
     /// The name of a file with the instructions for drawing an image made
     /// with Racket's `2htdp/image`, as Racket saves them.
     pub const RACKET_DRAWING: &str = "drawing.rktd";
+
+    /// The name of a file with the same image as a PNG, for Racket. Whoever
+    /// makes an `Image` should add it if [`Image::needs_png_copy`].
+    pub const PNG_COPY: &str = "copy.png";
+
+    /// Whether Racket can't load images of this type.
+    pub fn needs_png_copy(mime: &str) -> bool {
+        !matches!(mime, "image/png" | "image/jpeg" | "image/gif" | "image/bmp")
+    }
+
+    /// The file that Racket should load.
+    fn racket_file(&self) -> &'static str {
+        if self.extra.contains_key(Self::RACKET_DRAWING) {
+            Self::RACKET_DRAWING
+        } else if Self::needs_png_copy(&self.mime) && self.extra.contains_key(Self::PNG_COPY) {
+            Self::PNG_COPY
+        } else {
+            self.file_name()
+        }
+    }
 
     fn file_name(&self) -> &'static str {
         match self.mime.as_str() {
@@ -135,28 +156,28 @@ impl Embed for Image {
     }
     fn to_plain_text(&self, ctx: &ExportCtx) -> Result<String, String> {
         let dir = ctx.files.as_ref().ok_or("there is no file to refer to")?;
-        let is_drawing = self.extra.contains_key(Self::RACKET_DRAWING);
+        let racket_file = self.racket_file();
         if let Some(name) = ctx.helper.as_ref().and_then(|root| dir.strip_prefix(root)) {
-            let file = if is_drawing {
-                Self::RACKET_DRAWING
-            } else {
-                self.file_name()
-            };
-            let p = string_literal(&format!("{name}{file}"));
+            let p = string_literal(&format!("{name}{racket_file}"));
             return Ok(format!("(embeditor-image {p})"));
         }
-        let p = string_literal(&format!("{dir}{}", self.file_name()));
         match ctx.language.as_str() {
-            // The image itself, which a picture of it might not equal.
-            "racket" if is_drawing => {
-                let p = string_literal(&format!("{dir}{}", Self::RACKET_DRAWING));
-                Ok(format!(
-                    "((dynamic-require 'mrlib/image-core 'snipclass-bytes->image) \
-                     (call-with-input-file {p} (lambda (in) (read-bytes (file-size {p}) in))))"
-                ))
+            "racket" => {
+                let p = string_literal(&format!("{dir}{racket_file}"));
+                Ok(if racket_file == Self::RACKET_DRAWING {
+                    // The image itself, which a picture of it might not equal.
+                    format!(
+                        "((dynamic-require 'mrlib/image-core 'snipclass-bytes->image) \
+                         (call-with-input-file {p} (lambda (in) (read-bytes (file-size {p}) in))))"
+                    )
+                } else {
+                    format!("(bitmap/file {p})")
+                })
             }
-            "racket" => Ok(format!("(bitmap/file {p})")),
-            "python" => Ok(format!("load_image({p})")),
+            "python" => {
+                let p = string_literal(&format!("{dir}{}", self.file_name()));
+                Ok(format!("load_image({p})"))
+            }
             other => Err(format!("no image projection for language {other:?}")),
         }
     }

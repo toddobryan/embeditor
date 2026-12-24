@@ -1,6 +1,7 @@
 //! Reading and writing files. `FORMAT.md` describes the format in full.
 //!
-//! A document without embeds is a plain text file. Otherwise it is a zip:
+//! A document without embeds is a plain text file. Otherwise it is a zip, named
+//! `*.mbdz`:
 //!
 //! ```text
 //! embeditor.json            format name and version
@@ -28,6 +29,9 @@ use zip::{CompressionMethod, ZipArchive, ZipWriter};
 use crate::document::{Document, Entry, clean_name, parse_folder_name};
 use crate::embed::{EmbedId, EmbedRegistry};
 use crate::racket::{HELPER, HELPER_FILE, helper_place};
+
+/// The file extension of zipped documents. Loading doesn't depend on it.
+pub const ZIP_EXTENSION: &str = "mbdz";
 
 const FORMAT: &str = "embeditor";
 const VERSION: u32 = 1;

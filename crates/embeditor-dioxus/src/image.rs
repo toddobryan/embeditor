@@ -99,30 +99,51 @@ pub async fn insert_image(
     mime: &str,
     bytes: Vec<u8>,
 ) -> Result<(), String> {
-    // Only the page can tell whether it can show the image, and its size.
+    // Only the page can tell whether it can show the image, and its size. It
+    // also makes the PNG copy, if one is needed.
     let measure = document::eval(
-        "const img = new Image();
-        img.src = await dioxus.recv();
+        "const [url, needsCopy] = await dioxus.recv();
+        const img = new Image();
+        img.src = url;
         await img.decode();
-        return [img.naturalWidth, img.naturalHeight];",
+        // An SVG without a size of its own reports 0.
+        const w = img.naturalWidth || 100, h = img.naturalHeight || 100;
+        let copy = null;
+        if (needsCopy) {
+            try {
+                const canvas = document.createElement('canvas');
+                [canvas.width, canvas.height] = [w, h];
+                canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+                copy = canvas.toDataURL('image/png');
+            } catch (e) {
+                console.warn('no PNG copy:', e);
+            }
+        }
+        return [w, h, copy];",
     );
     let url = format!("data:{mime};base64,{}", BASE64_STANDARD.encode(&bytes));
-    measure.send(url).map_err(|e| e.to_string())?;
-    let (w, h) = measure
-        .join::<(f64, f64)>()
+    measure
+        .send((url, Image::needs_png_copy(mime)))
+        .map_err(|e| e.to_string())?;
+    let (w, h, copy) = measure
+        .join::<(f64, f64, Option<String>)>()
         .await
         .map_err(|_| "it can't be shown as an image")?;
+    // If the image is too big for a canvas, the address has no data. Without a
+    // copy, everything works but running the program in Racket.
+    let copy = copy
+        .as_deref()
+        .and_then(|url| url.strip_prefix("data:image/png;base64,"))
+        .and_then(|data| BASE64_STANDARD.decode(data).ok())
+        .map(|png| (Image::PNG_COPY.to_owned(), png));
 
-    // An SVG without a size of its own reports 0.
-    let side = |n: f64| if n == 0.0 { 100.0 } else { n };
-    let (w, h) = (side(w), side(h));
     let scale = (MAX_SIDE / w.max(h)).min(1.0);
     let image = Image {
         mime: mime.to_owned(),
         bytes: bytes.into(),
         width: (w * scale).round().max(1.0) as u32,
         height: (h * scale).round().max(1.0) as u32,
-        extra: Default::default(),
+        extra: copy.into_iter().collect(),
     };
     let name = match file_name.rsplit_once('.').map_or(file_name, |(n, _)| n) {
         "image" => "", // what browsers call a pasted image that isn't a file

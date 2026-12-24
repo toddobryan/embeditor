@@ -183,7 +183,7 @@ fn the_command() {
     assert!(!run(&[]).status.success());
     assert!(run(&["--zip"]).status.success());
     assert!(!out.join("unit 1/boxes/program.rkt").exists());
-    let zip = std::fs::read(out.join("unit 1/boxes.zip")).unwrap();
+    let zip = std::fs::read(out.join("unit 1/boxes.mbdz")).unwrap();
     load(&zip, &EmbedRegistry::with_builtins()).unwrap();
 }
 

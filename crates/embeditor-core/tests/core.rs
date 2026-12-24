@@ -357,6 +357,44 @@ fn racket_programs_load_images() {
 }
 
 #[test]
+fn racket_loads_a_png_copy_of_images_it_cannot_read() {
+    let exported = |mime: &str, extra: &[&str], language: &str, start: &str| {
+        let extra = extra.iter().map(|name| (name.to_string(), vec![1]));
+        let image = Image {
+            mime: mime.into(),
+            bytes: b"original".as_slice().into(),
+            width: 1,
+            height: 1,
+            extra: extra.collect(),
+        };
+        let mut doc = Document::from_plain_text(start);
+        let id = doc.insert_embed(doc.len_chars(), Box::new(image)).unwrap();
+        let doc = load(&save(&doc), &EmbedRegistry::with_builtins()).unwrap();
+        let text = export(&doc, &ExportCtx::new(language)).unwrap().text;
+        let (_, path) = text.split_once(&format!("snips/{}/", id.hex())).unwrap();
+        path.split_once('"').unwrap().0.to_owned()
+    };
+    for start in ["#lang htdp/bsl\n", ""] {
+        for (mime, extra, file) in [
+            ("image/svg+xml", &["copy.png"][..], "copy.png"),
+            ("image/webp", &["copy.png"], "copy.png"),
+            ("image/avif", &["copy.png"], "copy.png"),
+            (
+                "image/svg+xml",
+                &["copy.png", "drawing.rktd"],
+                "drawing.rktd",
+            ),
+            ("image/svg+xml", &[], "image.svg"),
+            ("image/jpeg", &["copy.png"], "image.jpg"),
+        ] {
+            assert_eq!(exported(mime, extra, "racket", start), file, "{mime}");
+        }
+    }
+    let python = exported("image/svg+xml", &["copy.png"], "python", "");
+    assert_eq!(python, "image.svg");
+}
+
+#[test]
 fn other_languages_have_no_helper() {
     let mut doc = Document::from_plain_text("#lang racket\n");
     doc.insert_embed(13, img()).unwrap();

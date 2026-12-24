@@ -17,9 +17,9 @@ dx serve --platform web
 dx serve --platform desktop
 ```
 
-The web version opens and saves plain text files and zips. The desktop version
-opens those too, and keeps documents as folders, which suit Git. Both ask before
-discarding unsaved changes.
+The web version opens and saves plain text files and `.mbdz` files, which are
+zips. The desktop version opens those too, and keeps documents as folders, which
+suit Git. Both ask before discarding unsaved changes.
 
 | Key | Action |
 |---|---|
@@ -44,10 +44,10 @@ into a folder for each:
 cargo run --release -p embeditor-wxme -- -o converted/ homework/
 ```
 
-Add `--zip` for zips instead, or `--program` to also put a `program.rkt` in each
-folder, which Racket can run. It isn't updated if you edit the document later,
-and any other files the program requires must be copied there. The originals are
-never changed.
+Add `--zip` for `.mbdz` files instead, or `--program` to also put a
+`program.rkt` in each folder, which Racket can run. It isn't updated if you edit
+the document later, and any other files the program requires must be copied
+there. The originals are never changed.
 
 | In DrRacket | Here |
 |---|---|
@@ -108,13 +108,13 @@ program.
   Rust runs outside the page and can't measure it. So `page.js` takes input,
   measures text, and draws the caret, exchanging messages with Rust. The web
   version works the same way.
-- **Files** are plain text, or a zip when there are snips. The same contents
-  can be kept as a folder for Git. See [FORMAT.md](FORMAT.md).
+- **Files** are plain text, or a zip (`.mbdz`) when there are snips. The same
+  contents can be kept as a folder for Git. See [FORMAT.md](FORMAT.md).
 
 To convert between the zip and the folder:
 
 ```bash
-cargo run -p embeditor-core --example convert -- program.zip program/
+cargo run -p embeditor-core --example convert -- program.mbdz program/
 ```
 
 ## Adding a kind of snip
@@ -127,8 +127,6 @@ supply their own views or registries to the component.
 
 - Syntax highlighting, bracket matching, and language-aware indentation.
 - Making comment boxes in the editor. They only come from converted files.
-- Exporting SVG images in a way Racket can load. For now, an exported program
-  that has one stops with an error.
 - Naming boxes from the editor. For now, rename the box's folder.
 - A way to embed the editor in pages not written with Dioxus.
 - Drawing only the visible lines; every line is in the page now, so files of
