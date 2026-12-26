@@ -16,7 +16,7 @@ use std::rc::Rc;
 
 use dioxus::prelude::*;
 use embeditor_core::builtin::{Comment, Image, TextBlock};
-use embeditor_core::syntax::{Kind, Language};
+use embeditor_core::syntax::{Colorer, Kind};
 use embeditor_core::{Document, Editor, EmbedId, Path};
 
 use crate::image::Images;
@@ -56,9 +56,9 @@ struct Line {
     pieces: Rc<[(usize, Piece)]>,
 }
 
-fn lines(doc: &Document, generation: u64, language: Option<Language>) -> Vec<Line> {
+fn lines(doc: &Document, generation: u64, colorer: Option<Colorer>) -> Vec<Line> {
     let text = doc.text().to_string();
-    let tokens = language.map_or(vec![], |language| language.tokens(&text));
+    let tokens = colorer.map_or(vec![], |Colorer(tokens)| tokens(&text));
     let mut tokens = tokens.iter().peekable();
     let mut seen = HashMap::<&str, usize>::new();
     let mut at = 0;
@@ -147,7 +147,7 @@ pub fn DocView(
     comment: bool,
 ) -> Element {
     let key = path_key(&path);
-    let language = use_context::<Option<Language>>().filter(|_| !comment);
+    let colorer = use_context::<Option<Colorer>>().filter(|_| !comment);
     let revision = use_memo(move || editor.read().revision());
     // A DocView always shows the same path: its line is redrawn from scratch
     // if the snips in it change.
@@ -156,7 +156,7 @@ pub fn DocView(
         revision();
         let ed = editor.peek();
         ed.doc_at(&shown)
-            .map(|doc| lines(doc, ed.generation(), language))
+            .map(|doc| lines(doc, ed.generation(), colorer))
             .unwrap_or_default()
     });
     rsx! {
@@ -262,10 +262,20 @@ fn BoxView(editor: Signal<Editor>, path: Path, id: EmbedId, comment: bool) -> El
 
 #[cfg(test)]
 mod tests {
+    use embeditor_core::syntax::Token;
+
     use super::*;
 
+    fn token(range: std::ops::Range<usize>, kind: Kind) -> Token {
+        Token {
+            range,
+            kind,
+            ignored: false,
+        }
+    }
+
     /// Each line's pieces, with their colors. An asterisk is an embed.
-    fn show(text: &str) -> Vec<String> {
+    fn show(text: &str, tokens: fn(&str) -> Vec<Token>) -> Vec<String> {
         let mut doc = Document::from_plain_text(&text.replace('*', ""));
         for (at, _) in text.char_indices().filter(|&(_, c)| c == '*') {
             let block = TextBlock { text: "".into() };
@@ -283,14 +293,24 @@ mod tests {
             });
             pieces.collect::<Vec<_>>().join("|").replace("em-text ", "")
         };
-        let lines = lines(&doc, 0, Some(Language::Racket));
+        let lines = lines(&doc, 0, Some(Colorer(tokens)));
         lines.into_iter().map(show).collect()
     }
 
     #[test]
     fn runs_are_as_long_as_they_can_be() {
+        let tokens = |_: &str| {
+            vec![
+                token(2..3, Kind::Paren),
+                token(3..4, Kind::Symbol),
+                token(5..6, Kind::Symbol),
+                token(8..9, Kind::Constant),
+                token(9..10, Kind::Paren),
+                token(12..24, Kind::Other),
+            ]
+        };
         assert_eq!(
-            show("  (f x* 1)\n\n#lang racket"),
+            show("  (f x* 1)\n\n#lang racket", tokens),
             [
                 "  (:paren|f x:symbol|*| 1:constant|):paren",
                 "",
@@ -301,8 +321,20 @@ mod tests {
 
     #[test]
     fn tokens_can_go_on_for_lines() {
+        let tokens = |_: &str| {
+            let ignored = Token {
+                ignored: true,
+                ..token(18..19, Kind::Symbol)
+            };
+            vec![
+                token(0..13, Kind::Comment),
+                token(14..15, Kind::Symbol),
+                token(16..18, Kind::Comment),
+                ignored,
+            ]
+        };
         assert_eq!(
-            show("#| a\n  * b\n|# c #;d"),
+            show("#| a\n  * b\n|# c #;d", tokens),
             [
                 "#| a:comment",
                 "  :comment|*| b:comment",

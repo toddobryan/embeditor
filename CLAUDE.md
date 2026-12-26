@@ -49,7 +49,9 @@ Made by the maintainer:
   named character isn't in the fonts.
 - Racket is colored exactly as in DrRacket, with its default ("classic") colors.
   So `define` looks like any other name. Racket has priority, but other languages
-  will come later.
+  will come later. The code that finds Racket's tokens moved to
+  `../rust-racket/crates/racket-lexer` on 2026-12-26, so the demo has no colors.
+  Don't depend on it here: it depends on `embeditor-core`.
 
 Proposed by Claude and built, but not specifically confirmed:
 - Each snip has a folder, not a single file.
@@ -94,13 +96,11 @@ format). Don't change `eddy` from here.
 - **Speed** (optimized, this Linux machine, 2026-12-23): Rust's reply takes about
   1 ms on the desktop, 4 ms with 2,000 lines. Desktop updates are then applied at
   the next screen refresh.
-- **Coloring** (`core/src/syntax/`): the whole document is split into tokens again
+- **Coloring** (`core/src/syntax.rs`): the program using the editor passes
+  `EditorView` a `Colorer`. The whole document is split into tokens again
   after each edit, since one quote mark can change all that follows, and it's
   fast enough. `view.rs` gives each line its pieces, and only lines that look
-  different are redrawn. `tests/tokens.rkt` runs DrRacket's own lexer for
-  comparison: on 2026-12-24 ours agreed on 400,000 random programs and the 6,523
-  files that come with Racket. A sample is in the repo. A comment box's text isn't
-  colored.
+  different are redrawn. A comment box's text isn't colored.
 - **Copying takes a round trip.** The clipboard can only be filled during a copy
   event, so `page.js` asks Rust for the clip, then starts a copy itself. The
   queue waits meanwhile, so a cut deletes only what was copied.

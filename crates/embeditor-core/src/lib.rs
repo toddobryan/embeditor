@@ -9,7 +9,7 @@
 //! - [`html`]: the read-only page included in that zip.
 //! - [`export`]: projection to plain source for external tools, with a source map.
 //! - [`racket`]: loading images in exported Racket programs.
-//! - [`syntax`]: splitting programs into tokens, to color them.
+//! - [`syntax`]: the tokens that decide a program's colors.
 //! - [`builtin`]: built-in embed kinds, including the nested editor box.
 //! - [`editor`]: selection, movement, editing commands and undo over a tree of documents.
 //!

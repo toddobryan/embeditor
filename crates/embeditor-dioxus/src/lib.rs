@@ -22,7 +22,7 @@ use std::pin::Pin;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use dioxus::prelude::*;
-use embeditor_core::syntax::Language;
+use embeditor_core::syntax::Colorer;
 use embeditor_core::{Document, Editor, ExportCtx, Pos};
 
 pub use embeditor_core as core;
@@ -71,9 +71,11 @@ fn line_col(ed: &Editor, pos: &Pos) -> String {
 pub fn EditorView(
     /// Read it to follow changes, write to it to run commands.
     editor: Signal<Editor>,
-    /// The language decides how the text is colored, and how embeds are copied
-    /// as plain text.
+    /// The language decides how embeds are copied as plain text.
     language: String,
+    /// Finds the tokens, to color them. Without one, text has no colors.
+    #[props(default)]
+    colorer: Option<Colorer>,
     /// Accessible name.
     #[props(default = "Code editor".into())]
     label: String,
@@ -88,7 +90,7 @@ pub fn EditorView(
     });
     let ack = use_signal(|| 0);
     let images = use_context_provider(image::Images::default);
-    use_context_provider(|| Language::from_name(&language));
+    use_context_provider(|| colorer);
 
     let mut page = use_signal(|| None::<document::Eval>);
     let target = id.clone();

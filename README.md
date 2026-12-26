@@ -81,7 +81,9 @@ rsx! {
 Read the signal to follow changes, and write to it to run commands such as
 `undo`. The component fills its container, so give that a height. `language`
 decides what images and other snips become when code is copied to another
-program.
+program. To color the text, also pass a `colorer`, which holds a function that splits it
+into tokens. For Racket, that's `Colorer(racket_lexer::tokens)`, from the
+`rust-racket` project.
 
 ## Layout
 
@@ -104,9 +106,9 @@ program.
   selects the whole box.
 - **One undo history covers all boxes.** Deleted snips stay in the table so
   that undo can bring them back under the same id.
-- **Colors come from splitting the text into tokens**, exactly as DrRacket does,
-  without parsing it. Each box is colored on its own, and an image counts as one
-  value. To add a language, see `crates/embeditor-core/src/syntax/mod.rs`.
+- **Colors come from splitting the text into tokens**, without parsing it. The
+  program using the editor supplies the function that does so: see
+  `crates/embeditor-core/src/syntax.rs`. Each box is colored on its own.
 - **The browser never edits the page.** One hidden textarea takes all input,
   and we draw the caret and selection.
 - **Rust holds the document; a script handles the page.** In a desktop app,
@@ -131,7 +133,6 @@ supply their own views or registries to the component.
 ## Not done yet
 
 - Bracket matching and language-aware indentation.
-- Coloring languages other than Racket.
 - Making comment boxes in the editor. They only come from converted files.
 - Naming boxes from the editor. For now, rename the box's folder.
 - A way to embed the editor in pages not written with Dioxus.
