@@ -4,6 +4,7 @@
 
 #[cfg(all(feature = "desktop", target_os = "linux"))]
 mod clipboard;
+mod colors;
 mod files;
 #[cfg(feature = "desktop")]
 mod folder;
@@ -11,6 +12,7 @@ mod folder;
 use dioxus::html::FileData;
 use dioxus::prelude::*;
 use embeditor_core::builtin::Image;
+use embeditor_core::syntax::Colorer;
 use embeditor_core::{
     Document, Editor, EmbedRegistry, ExportCtx, Pos, archive_files, export, load, save,
 };
@@ -48,7 +50,12 @@ fn sample() -> Editor {
         ed.exit_box();
         ed.paste_plain(")\n\n(beside cat ");
         ed.insert_named_embed("cat", image())?;
-        ed.paste_plain(" cat)\n");
+        ed.paste_plain(" cat)\n\n");
+        ed.paste_plain(
+            "(define (grade score)\n  (cond [(>= score 90) \"A\"]\n        \
+             [(and (>= score 80) (< score 90)) \"B\"] ; brackets (here don't count\n        \
+             [else (string-append \"C\" (if (< score 70) \"-\" \"\"))]))\n\n(define passing? (if (>= 1/2 0.5) #true #false))\n",
+        );
         Ok(())
     };
     build(&mut ed).expect("the sample has only a few embeds");
@@ -128,7 +135,12 @@ fn App() -> Element {
                 span { role: "status", "{message}" }
             }
             div { class: "editor",
-                EditorView { editor, language: LANGUAGE, paste_from }
+                EditorView {
+                    editor,
+                    language: LANGUAGE,
+                    colorer: Colorer(colors::tokens),
+                    paste_from,
+                }
             }
             div { class: "panes",
                 section {

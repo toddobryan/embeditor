@@ -1,7 +1,8 @@
 //! Documents as elements.
 //!
 //! ```text
-//! .em-doc[data-path]          one per document, root or nested
+//! .em-doc[data-path]          one per document, root or nested. Its
+//!                             data-shades has what to shade in it
 //!   .em-line                  one per line, in order
 //!     .em-text                a run of text, in one color
 //!     .em-embed[data-embed]   an embed; a nested box contains an .em-doc
@@ -16,7 +17,7 @@ use std::rc::Rc;
 
 use dioxus::prelude::*;
 use embeditor_core::builtin::{Comment, Image, TextBlock};
-use embeditor_core::syntax::{Colorer, Kind};
+use embeditor_core::syntax::{Brackets, Colorer, Kind, Token};
 use embeditor_core::{Document, Editor, EmbedId, Path};
 
 use crate::image::Images;
@@ -34,8 +35,81 @@ pub fn parse_path_key(key: &str) -> Option<Path> {
         .collect()
 }
 
-/// How a run of text looks. `None` is for text that isn't in any color.
-type Style = Option<(Kind, bool)>;
+/// How a run of text looks, and whether it's commented out. `None` is for text
+/// that isn't in any color.
+type Style = Option<(Look, bool)>;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Look {
+    Kind(Kind),
+    /// A bracket, by its [`bracket_color`].
+    Bracket(usize),
+}
+
+/// How many there are in `style.css`, both for brackets and for the shades that
+/// go with them.
+const BRACKET_COLORS: usize = 6;
+
+/// Which color a bracket has. After the last one, they start again.
+fn bracket_color(depth: usize) -> usize {
+    depth % BRACKET_COLORS
+}
+
+/// What the colorer found in a document.
+#[derive(Debug, Default, PartialEq)]
+struct Syntax {
+    tokens: Vec<Token>,
+    brackets: Brackets,
+}
+
+impl Syntax {
+    fn new(doc: &Document, Colorer(tokens): Colorer) -> Self {
+        let text = doc.text().to_string();
+        let tokens = tokens(&text);
+        let brackets = Brackets::new(&text, &tokens);
+        Self { tokens, brackets }
+    }
+
+    /// Each token's place and style, in order.
+    fn styles(&self) -> impl Iterator<Item = (&std::ops::Range<usize>, Style)> {
+        let mut brackets = self.brackets.iter();
+        self.tokens.iter().map(move |token| {
+            let look = match token.kind {
+                Kind::Paren => match brackets.next() {
+                    Some(bracket) if bracket.wrong => Look::Kind(Kind::Error),
+                    Some(bracket) => Look::Bracket(bracket_color(bracket.depth)),
+                    None => Look::Kind(Kind::Paren),
+                },
+                kind => Look::Kind(kind),
+            };
+            let plain = (Look::Kind(Kind::Other), false);
+            let style = Some((look, token.ignored)).filter(|&style| style != plain);
+            (&token.range, style)
+        })
+    }
+
+    /// What to shade with the cursor at `caret`, as `page.js` reads it: a color,
+    /// then the line and column of each end.
+    fn shades(&self, doc: &Document, caret: usize) -> String {
+        let text = doc.text();
+        let line_col = |at| {
+            let line = text.char_to_line(at);
+            format!("{line}:{}", at - text.line_to_char(line))
+        };
+        let shades = self.brackets.shades(caret).into_iter();
+        shades
+            .map(|shade| {
+                let color = match shade.wrong {
+                    true => "wrong".to_owned(),
+                    false => bracket_color(shade.depth).to_string(),
+                };
+                let [start, end] = [shade.range.start, shade.range.end].map(line_col);
+                format!("{color}:{start}:{end}")
+            })
+            .collect::<Vec<_>>()
+            .join(" ")
+    }
+}
 
 /// Part of a line, shown by one element.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -56,10 +130,9 @@ struct Line {
     pieces: Rc<[(usize, Piece)]>,
 }
 
-fn lines(doc: &Document, generation: u64, colorer: Option<Colorer>) -> Vec<Line> {
+fn lines(doc: &Document, generation: u64, syntax: &Syntax) -> Vec<Line> {
     let text = doc.text().to_string();
-    let tokens = colorer.map_or(vec![], |Colorer(tokens)| tokens(&text));
-    let mut tokens = tokens.iter().peekable();
+    let mut tokens = syntax.styles().peekable();
     let mut seen = HashMap::<&str, usize>::new();
     let mut at = 0;
     let mut pieces = Vec::new();
@@ -69,12 +142,11 @@ fn lines(doc: &Document, generation: u64, colorer: Option<Colorer>) -> Vec<Line>
             pieces.clear();
             let mut blank = true;
             for c in line.chars() {
-                while tokens.next_if(|token| token.range.end <= at).is_some() {}
+                while tokens.next_if(|(range, _)| range.end <= at).is_some() {}
                 let piece = EmbedId::from_char(c).map_or_else(
                     || {
-                        let token = tokens.peek().filter(|token| token.range.start <= at);
-                        let style = token.map(|token| (token.kind, token.ignored));
-                        Piece::Text(style.filter(|&style| style != (Kind::Other, false)))
+                        let token = tokens.peek().filter(|(range, _)| range.start <= at);
+                        Piece::Text(token.and_then(|&(_, style)| style))
                     },
                     Piece::Embed,
                 );
@@ -113,7 +185,7 @@ fn add(pieces: &mut Vec<(usize, Piece)>, blank: &mut bool, c: char, piece: Piece
 }
 
 fn class(style: Style) -> &'static str {
-    let Some((kind, ignored)) = style else {
+    let Some((look, ignored)) = style else {
         return "em-text";
     };
     // In two versions, the second for what's commented out.
@@ -126,9 +198,20 @@ fn class(style: Style) -> &'static str {
             }
         };
     }
+    let kind = match look {
+        Look::Kind(kind) => kind,
+        Look::Bracket(0) => return class!(" em-tok-bracket-0"),
+        Look::Bracket(1) => return class!(" em-tok-bracket-1"),
+        Look::Bracket(2) => return class!(" em-tok-bracket-2"),
+        Look::Bracket(3) => return class!(" em-tok-bracket-3"),
+        Look::Bracket(4) => return class!(" em-tok-bracket-4"),
+        Look::Bracket(_) => return class!(" em-tok-bracket-5"),
+    };
     match kind {
         Kind::Comment => class!(" em-tok-comment"),
         Kind::String => class!(" em-tok-string"),
+        Kind::Number => class!(" em-tok-number"),
+        Kind::Boolean => class!(" em-tok-boolean"),
         Kind::Constant => class!(" em-tok-constant"),
         Kind::Symbol => class!(" em-tok-symbol"),
         Kind::Keyword => class!(" em-tok-keyword"),
@@ -152,23 +235,52 @@ pub fn DocView(
     // A DocView always shows the same path: its line is redrawn from scratch
     // if the snips in it change.
     let shown = path.clone();
-    let lines = use_memo(move || {
+    let syntax = use_memo(move || {
         revision();
         let ed = editor.peek();
+        let doc = ed.doc_at(&shown).zip(colorer);
+        Rc::new(doc.map_or_else(Syntax::default, |(doc, colorer)| Syntax::new(doc, colorer)))
+    });
+    let shown = path.clone();
+    let lines = use_memo(move || {
+        revision();
+        let syntax = syntax();
+        let ed = editor.peek();
         ed.doc_at(&shown)
-            .map(|doc| lines(doc, ed.generation(), colorer))
+            .map(|doc| lines(doc, ed.generation(), &syntax))
+            .unwrap_or_default()
+    });
+    let shown = path.clone();
+    // Unlike the lines, this changes when only the cursor moves.
+    let shades = use_memo(move || {
+        let ed = editor.read();
+        let sel = ed.selection();
+        if sel.path != shown || sel.anchor != sel.head {
+            return String::new();
+        }
+        let syntax = syntax();
+        ed.doc_at(&shown)
+            .map(|doc| syntax.shades(doc, sel.head))
             .unwrap_or_default()
     });
     rsx! {
-        div { class: "em-doc", "data-path": key,
-            for line in lines.read().iter() {
-                LineView {
-                    key: "{line.key}",
-                    editor,
-                    path: path.clone(),
-                    text: line.text.clone(),
-                    pieces: line.pieces.clone(),
-                }
+        div { class: "em-doc", "data-path": key, "data-shades": shades(),
+            LinesView { editor, path, lines }
+        }
+    }
+}
+
+/// Apart from [`DocView`], so that it isn't redrawn when only the shades change.
+#[component]
+fn LinesView(editor: Signal<Editor>, path: Path, lines: ReadSignal<Vec<Line>>) -> Element {
+    rsx! {
+        for line in lines.read().iter() {
+            LineView {
+                key: "{line.key}",
+                editor,
+                path: path.clone(),
+                text: line.text.clone(),
+                pieces: line.pieces.clone(),
             }
         }
     }
@@ -293,7 +405,7 @@ mod tests {
             });
             pieces.collect::<Vec<_>>().join("|").replace("em-text ", "")
         };
-        let lines = lines(&doc, 0, Some(Colorer(tokens)));
+        let lines = lines(&doc, 0, &Syntax::new(&doc, Colorer(tokens)));
         lines.into_iter().map(show).collect()
     }
 
@@ -312,7 +424,7 @@ mod tests {
         assert_eq!(
             show("  (f x* 1)\n\n#lang racket", tokens),
             [
-                "  (:paren|f x:symbol|*| 1:constant|):paren",
+                "  (:bracket-0|f x:symbol|*| 1:constant|):bracket-0",
                 "",
                 "#lang racket:em-text"
             ]
@@ -341,5 +453,53 @@ mod tests {
                 "|# :comment|c :symbol|#;:comment|d:ignored symbol"
             ]
         );
+    }
+
+    /// A token for each bracket. What's after a `#` is commented out.
+    fn brackets(text: &str) -> Vec<Token> {
+        let ignored = text.chars().position(|c| c == '#').unwrap_or(usize::MAX);
+        let chars = text.chars().enumerate();
+        chars
+            .filter(|(_, c)| "()[]".contains(*c))
+            .map(|(at, _)| Token {
+                ignored: at > ignored,
+                ..token(at..at + 1, Kind::Paren)
+            })
+            .collect()
+    }
+
+    #[test]
+    fn brackets_have_the_color_of_their_depth() {
+        assert_eq!(
+            show(" ([(([])) ])", brackets),
+            [
+                " (:bracket-0|[:bracket-1|(:bracket-2|(:bracket-3|[]:bracket-4|):bracket-3|) :bracket-2|]:bracket-1|):bracket-0"
+            ]
+        );
+        assert_eq!(
+            show("(a]\n#(", brackets),
+            [
+                "(:bracket-0|a:em-text|]:error",
+                "#:em-text|(:ignored bracket-0"
+            ]
+        );
+    }
+
+    #[test]
+    fn very_deep_brackets_start_again_at_the_first_color() {
+        let shown = show(&"(".repeat(8), brackets);
+        assert!(shown[0].ends_with("|(:bracket-5|(:bracket-0|(:bracket-1"));
+    }
+
+    #[test]
+    fn shades_are_as_the_page_reads_them() {
+        let text = "a (b\n [c (d (e (f)))] (g]) h";
+        let doc = Document::from_plain_text(text);
+        let syntax = Syntax::new(&doc, Colorer(brackets));
+        assert_eq!(
+            syntax.shades(&doc, 2),
+            "0:0:2:1:21 1:1:1:1:16 2:1:4:1:15 3:1:7:1:14 4:1:10:1:13 wrong:1:17:1:20"
+        );
+        assert_eq!(syntax.shades(&doc, 1), "");
     }
 }

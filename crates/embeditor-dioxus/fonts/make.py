@@ -9,6 +9,9 @@ symbols are two or three columns wide. Those come from DejaVu Sans Mono or, if
 it lacks them, JuliaMono, as do any that the others lack: all of their
 characters are one column wide. Letters in all but DejaVu have the same width,
 and DejaVu's are adjusted.
+
+Google Sans Code also has an italic and a bold, for some kinds of tokens. The
+browser slants or thickens the others by itself, which doesn't make them wider.
 """
 
 import re
@@ -62,10 +65,10 @@ def fetch(url):
         return reply.read()
 
 
-def google(path):
+def google(path, weight=400):
     """One weight of a font in Google's collection, and its license."""
     font = TTFont(BytesIO(fetch(SOURCE + urllib.parse.quote(path))))
-    axes = {"wght": 400, "wdth": 100}
+    axes = {"wght": weight, "wdth": 100}
     present = {axis.axisTag for axis in font["fvar"].axes}
     font = instantiateVariableFont(font, {k: v for k, v in axes.items() if k in present})
     return font, fetch(SOURCE + path.split("/")[0] + "/OFL.txt")
@@ -123,12 +126,15 @@ def save(name, source, chars):
 
 
 code = google("googlesanscode/GoogleSansCode[wght].ttf")
+italic = google("googlesanscode/GoogleSansCode-Italic[wght].ttf")
+bold = google("googlesanscode/GoogleSansCode[wght].ttf", 700)
 noto = google("notosansmono/NotoSansMono[wdth,wght].ttf")
 roboto = google("robotomono/RobotoMono[wght].ttf")
 narrow = dejavu()
 more = julia()
 
 in_code = characters(code[0])
+assert in_code <= characters(italic[0]) & characters(bold[0])
 in_sums = set(map(ord, "∑∏∫"))
 in_narrow = characters(narrow[0]) & set(SYMBOLS)
 in_symbols = characters(noto[0]) & set(SYMBOLS) - in_code - wide(noto[0])
@@ -142,6 +148,8 @@ missing = named - in_code - in_symbols - in_sums - in_narrow - in_more
 assert named and not missing, "Not in the fonts: " + "".join(map(chr, missing))
 
 save("code", code, in_code)
+save("code-italic", italic, in_code)
+save("code-bold", bold, in_code)
 save("symbols", noto, in_symbols)
 save("sums", roboto, in_sums)
 save("narrow", narrow, in_narrow)

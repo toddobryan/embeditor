@@ -14,6 +14,7 @@ const content = scroll.querySelector(":scope > .em-content");
 const root = content.querySelector(":scope > .em-doc");
 const overlay = content.querySelector(":scope > .em-overlay");
 const input = content.querySelector(":scope > .em-input");
+const shades = overlay.appendChild(document.createElement("div"));
 const selection = overlay.appendChild(document.createElement("div"));
 const caret = overlay.appendChild(document.createElement("div"));
 caret.className = "em-caret";
@@ -211,6 +212,15 @@ function draw() {
   }
   const at = caretInLine(line, head.col);
 
+  shades.replaceChildren(
+    ...shadeRects(doc).map(({ color, rect: [x, y, w, h] }) => {
+      const el = document.createElement("div");
+      el.className = "em-shade";
+      el.dataset.color = color;
+      place(el, x - origin.left, y - origin.top, w, h);
+      return el;
+    }),
+  );
   selection.replaceChildren(
     ...rects.map(([x, y, w, h]) => {
       const el = document.createElement("div");
@@ -226,6 +236,35 @@ function draw() {
   input.style.height = `${at.height}px`;
   caret.classList.toggle("em-blink");
   return { x, y, w: 2, h: at.height };
+}
+
+// Client rects of the parts to shade, outer ones first, so that inner ones
+// cover them. As in DrRacket, a part of several lines goes to the right edge,
+// and starts again at the left edge.
+function shadeRects(doc) {
+  const rects = [];
+  const { left, right } = doc.getBoundingClientRect();
+  for (const shade of doc.dataset.shades?.split(" ").filter(Boolean) ?? []) {
+    const [color, ...ends] = shade.split(":");
+    const [fromLine, fromCol, toLine, toCol] = ends.map(Number);
+    const [first, last] = [doc.children[fromLine], doc.children[toLine]];
+    if (!first || !last) continue;
+    const add = (x0, y0, x1, y1) => {
+      if (x1 > x0 && y1 > y0) rects.push({ color, rect: [x0, y0, x1 - x0, y1 - y0] });
+    };
+    const top = first.getBoundingClientRect();
+    const bottom = last.getBoundingClientRect();
+    const start = caretInLine(first, fromCol).x;
+    const end = caretInLine(last, toCol).x;
+    if (first === last) {
+      add(start, top.top, end, top.bottom);
+    } else {
+      add(start, top.top, right, top.bottom);
+      add(left, top.bottom, right, bottom.top);
+      add(left, bottom.top, end, bottom.bottom);
+    }
+  }
+  return rects;
 }
 
 function place(el, x, y, w, h) {

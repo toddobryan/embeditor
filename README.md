@@ -108,7 +108,9 @@ into tokens. For Racket, that's `Colorer(racket_lexer::tokens)`, from the
   that undo can bring them back under the same id.
 - **Colors come from splitting the text into tokens**, without parsing it. The
   program using the editor supplies the function that does so: see
-  `crates/embeditor-core/src/syntax.rs`. Each box is colored on its own.
+  `crates/embeditor-core/src/syntax.rs`. Each box is colored on its own. Brackets
+  are paired from the tokens too, for their colors and for the shading when the
+  cursor is next to one.
 - **The browser never edits the page.** One hidden textarea takes all input,
   and we draw the caret and selection.
 - **Rust holds the document; a script handles the page.** In a desktop app,
@@ -132,7 +134,7 @@ supply their own views or registries to the component.
 
 ## Not done yet
 
-- Bracket matching and language-aware indentation.
+- Language-aware indentation.
 - Making comment boxes in the editor. They only come from converted files.
 - Naming boxes from the editor. For now, rename the box's folder.
 - A way to embed the editor in pages not written with Dioxus.

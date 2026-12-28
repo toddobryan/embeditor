@@ -6,12 +6,32 @@
   --em-box-bg: rgb(80 110 170 / 0.06);
   --em-accent: #2f6fde;
   --em-selection: rgb(60 120 230 / 0.25);
-  /* DrRacket's default colors. */
-  --em-symbol: rgb(38 38 128);
-  --em-constant: rgb(41 128 38);
-  --em-comment: rgb(194 116 31);
+  /* Not DrRacket's colors, except for the last two: strings and comments would
+     look like brackets. */
+  --em-string: #00707a;
+  --em-number: #7a5600;
+  --em-boolean: #b3246b;
+  --em-constant: #00707a;
+  --em-comment: #5f6673;
   --em-paren: rgb(132 60 36);
   --em-error: rgb(255 0 0);
+  /* Brackets, by depth, and what's inside them when the cursor is by one: the
+     color of plain text (with a gray shade), orange, green, blue, indigo, and
+     violet, and then the first again. view.rs has how many there are. */
+  --em-bracket-0: var(--em-fg);
+  --em-bracket-1: #bd5403;
+  --em-bracket-2: #058623;
+  --em-bracket-3: #0274c0;
+  --em-bracket-4: #3b2cbb;
+  --em-bracket-5: #af39d0;
+  --em-shade-0: #e8e9ec;
+  --em-shade-1: #fee9d4;
+  --em-shade-2: #d6f7dc;
+  --em-shade-3: #d7efff;
+  --em-shade-4: #dde1fe;
+  --em-shade-5: #f8e3fc;
+  /* DrRacket's pink. */
+  --em-shade-wrong: rgb(255 192 203);
   overflow: auto;
   height: 100%;
   background: var(--em-bg);
@@ -32,14 +52,31 @@
     --em-box-bg: rgb(140 170 230 / 0.08);
     --em-accent: #7aa7ff;
     --em-selection: rgb(110 160 255 / 0.3);
-    --em-symbol: rgb(157 157 250);
-    --em-constant: rgb(140 212 140);
-    --em-comment: rgb(249 148 40);
+    --em-string: #6ed6d6;
+    --em-number: #e3c565;
+    --em-boolean: #ff8fc0;
+    --em-constant: #6ed6d6;
+    --em-comment: #9198a8;
     --em-paren: rgb(151 69 43);
+    --em-bracket-0: var(--em-fg);
+    --em-bracket-1: #fe9d4a;
+    --em-bracket-2: #5ed476;
+    --em-bracket-3: #55bcfa;
+    --em-bracket-4: #8a89f7;
+    --em-bracket-5: #e495f0;
+    --em-shade-0: #2c2e32;
+    --em-shade-1: #422a19;
+    --em-shade-2: #1c3723;
+    --em-shade-3: #15364c;
+    --em-shade-4: #29295a;
+    --em-shade-5: #432648;
+    --em-shade-wrong: rgb(110 45 62);
   }
 }
 .em-content {
   position: relative;
+  /* So that shades can be behind the text, but in front of the background. */
+  isolation: isolate;
   box-sizing: border-box;
   width: max-content;
   min-width: 100%;
@@ -64,10 +101,19 @@
   text-align: right;
   color: var(--em-muted);
 }
-.em-tok-symbol { color: var(--em-symbol); }
-.em-tok-constant, .em-tok-string { color: var(--em-constant); }
-.em-tok-comment { color: var(--em-comment); }
+.em-tok-string { color: var(--em-string); }
+/* The bold and the italic have the same width as the rest. */
+.em-tok-number { color: var(--em-number); font-weight: bold; }
+.em-tok-boolean { color: var(--em-boolean); }
+.em-tok-constant { color: var(--em-constant); }
+.em-tok-comment { color: var(--em-comment); font-style: italic; }
 .em-tok-paren, .em-tok-keyword { color: var(--em-paren); }
+.em-tok-bracket-0 { color: var(--em-bracket-0); }
+.em-tok-bracket-1 { color: var(--em-bracket-1); }
+.em-tok-bracket-2 { color: var(--em-bracket-2); }
+.em-tok-bracket-3 { color: var(--em-bracket-3); }
+.em-tok-bracket-4 { color: var(--em-bracket-4); }
+.em-tok-bracket-5 { color: var(--em-bracket-5); }
 .em-tok-error { color: var(--em-error); }
 .em-tok-ignored { opacity: 0.5; }
 /* The last line of a box is level with the text around the box. */
@@ -92,6 +138,16 @@
   font-family: system-ui, sans-serif;
 }
 .em-unknown { border: 1px dashed var(--em-muted); color: var(--em-muted); }
+/* What the brackets by the cursor go around. */
+.em-shade { position: absolute; z-index: -1; pointer-events: none; visibility: hidden; }
+.em-focused .em-shade { visibility: visible; }
+.em-shade[data-color="0"] { background: var(--em-shade-0); }
+.em-shade[data-color="1"] { background: var(--em-shade-1); }
+.em-shade[data-color="2"] { background: var(--em-shade-2); }
+.em-shade[data-color="3"] { background: var(--em-shade-3); }
+.em-shade[data-color="4"] { background: var(--em-shade-4); }
+.em-shade[data-color="5"] { background: var(--em-shade-5); }
+.em-shade[data-color="wrong"] { background: var(--em-shade-wrong); }
 .em-selection { position: absolute; background: var(--em-selection); pointer-events: none; }
 .em-caret {
   position: absolute;

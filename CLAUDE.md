@@ -39,7 +39,8 @@ Made by the maintainer:
 - The font for code is Google Sans Code, with Noto Sans Mono for Greek and symbols,
   which it lacks. `∑∏∫` are from Roboto Mono. Symbols that Noto lacks or makes two
   columns wide, like `∅` and `⇔`, are from DejaVu Sans Mono, or else JuliaMono, so
-  every character is one column. All are part of the program (151 KB,
+  every character is one column. Google Sans Code's italic and bold have the same
+  widths. All are part of the program (192 KB,
   `fonts/make.py`), so that it looks the same everywhere.
   `view.html` uses the reader's own font, to keep saved documents small.
 - Text is 12 points. Two buttons change it, and on the desktop Ctrl+plus,
@@ -47,11 +48,20 @@ Made by the maintainer:
 - Characters are entered as in DrRacket: `\lambda`, then Alt+\. The names are
   DrRacket's, plus LaTeX's that it lacks (`names.rs`), and `make.py` fails if a
   named character isn't in the fonts.
-- Racket is colored exactly as in DrRacket, with its default ("classic") colors.
-  So `define` looks like any other name. Racket has priority, but other languages
+- Racket's tokens are DrRacket's, but the colors aren't: the maintainer never liked
+  them, and strings and comments looked like brackets. Strings are teal, comments
+  gray and italic, numbers gold and bold, booleans pink, and names plain, so
+  `define` looks like any other name. Racket has priority, but other languages
   will come later. The code that finds Racket's tokens moved to
-  `../rust-racket/crates/racket-lexer` on 2026-12-26, so the demo has no colors.
-  Don't depend on it here: it depends on `embeditor-core`.
+  `../rust-racket/crates/racket-lexer` on 2026-12-26. Don't depend on it here: it
+  depends on `embeditor-core`. The demo colors only brackets, strings,
+  numbers, booleans, and comments (`demo/src/colors.rs`).
+- The brackets of a pair (`()`, `[]`, or `{}`) have the same color, by depth, as in
+  VS Code. With the cursor next to one, what's inside the pair is shaded, and what's
+  in each pair inside that, as in DrRacket.
+- Brackets are the color of plain text, orange, green, blue, indigo, and violet, by
+  depth, and then plain again. The shades are gray and pastels of the other five. A single color getting
+  darker was tried first, but the brackets were too hard to tell apart.
 
 Proposed by Claude and built, but not specifically confirmed:
 - Each snip has a folder, not a single file.
@@ -66,6 +76,12 @@ Proposed by Claude and built, but not specifically confirmed:
   because Racket can't load them. The web view makes it: that needs no library
   and draws text in the computer's own fonts. An image inserted before
   2026-12-24 has none, so its exported program stops with an error.
+- A bracket that opens at the start of a line has the first color, whatever is open
+  above it. Otherwise, typing `(` at the top would change the colors of everything
+  below. An opening bracket with no partner has its usual color, since it may only
+  be unfinished. A closing one that has no partner or the wrong one is red.
+- On a dark background, the shades get stronger with depth, not darker, or the
+  deepest would be the hardest to see.
 - Exported Racket programs load images through `embeditor-images.rkt`, a
   generated file saved with the document (`racket.rs`), because the teaching
   languages can't call what's needed. It's required on the `#lang` line, so that
@@ -101,6 +117,10 @@ format). Don't change `eddy` from here.
   after each edit, since one quote mark can change all that follows, and it's
   fast enough. `view.rs` gives each line its pieces, and only lines that look
   different are redrawn. A comment box's text isn't colored.
+- **Brackets** are paired from the tokens (`Brackets` in `core/src/syntax.rs`), so
+  a language needs nothing more for them. What to shade reaches the page as
+  `data-shades` on the `.em-doc` that has the cursor, and `page.js` draws it behind
+  the text. The lines aren't redrawn for it.
 - **Copying takes a round trip.** The clipboard can only be filled during a copy
   event, so `page.js` asks Rust for the clip, then starts a copy itself. The
   queue waits meanwhile, so a cut deletes only what was copied.
@@ -184,8 +204,8 @@ To do, as the maintainer asked:
    thin and seems to hide when it isn't used. Once only some lines are drawn, it
    needs the height of the others, and images and boxes make lines taller.
 
-Other candidates: matching parentheses and indenting as DrRacket does (from the
-same tokens), and Copy for Web. The README lists everything not done.
+Other candidates: indenting as DrRacket does (from the same tokens), and Copy for
+Web. The README lists everything not done.
 
 **Copy for Web** (the maintainer's idea, not started): a command in DrRacket whose
 copies keep their images when pasted in a browser. Pages can't see WXME on the
