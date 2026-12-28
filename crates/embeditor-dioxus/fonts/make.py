@@ -12,6 +12,10 @@ and DejaVu's are adjusted.
 
 Google Sans Code also has an italic and a bold, for some kinds of tokens. The
 browser slants or thickens the others by itself, which doesn't make them wider.
+
+It has no combining overline, which marks the digits of a decimal that repeat,
+so all three of its styles get one drawn here. From another font, it would be in
+the wrong place.
 """
 
 import re
@@ -21,6 +25,7 @@ import zipfile
 from io import BytesIO
 from pathlib import Path
 
+from fontTools.pens.ttGlyphPen import TTGlyphPen
 from fontTools.subset import Options, Subsetter
 from fontTools.ttLib import TTFont
 from fontTools.varLib.instancer import instantiateVariableFont
@@ -72,6 +77,30 @@ def google(path, weight=400):
     present = {axis.axisTag for axis in font["fvar"].axes}
     font = instantiateVariableFont(font, {k: v for k, v in axes.items() if k in present})
     return font, fetch(SOURCE + path.split("/")[0] + "/OFL.txt")
+
+
+def add_overline(font, thickness):
+    """Add U+0305, a bar over the character before it. The bars of characters
+    next to each other touch. `thickness` is relative to the font's size."""
+    name, glyphs, cmap = "overlinecomb", font["glyf"], font.getBestCmap()
+    assert 0x305 not in cmap
+    em = font["head"].unitsPerEm
+    width = font["hmtx"][cmap[ord("0")]][0]
+    bottom = max(glyphs[cmap[ord(c)]].yMax for c in "0123456789") + round(0.07 * em)
+    top = bottom + round(thickness * em)
+    pen = TTGlyphPen(None)
+    pen.moveTo((-width, bottom))
+    pen.lineTo((-width, top))
+    pen.lineTo((0, top))
+    pen.lineTo((0, bottom))
+    pen.closePath()
+    font.setGlyphOrder([*font.getGlyphOrder(), name])
+    glyphs[name] = pen.glyph()
+    font["hmtx"][name] = (0, -width)
+    for table in font["cmap"].tables:
+        if table.isUnicode():
+            table.cmap[0x305] = name
+    font["GDEF"].table.GlyphClassDef.classDefs[name] = 3  # a mark
 
 
 def dejavu():
@@ -132,6 +161,9 @@ noto = google("notosansmono/NotoSansMono[wdth,wght].ttf")
 roboto = google("robotomono/RobotoMono[wght].ttf")
 narrow = dejavu()
 more = julia()
+
+for font, thickness in [(code, 0.075), (italic, 0.075), (bold, 0.09)]:
+    add_overline(font[0], thickness)
 
 in_code = characters(code[0])
 assert in_code <= characters(italic[0]) & characters(bold[0])

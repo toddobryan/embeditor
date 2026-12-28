@@ -40,7 +40,9 @@ Made by the maintainer:
   which it lacks. `∑∏∫` are from Roboto Mono. Symbols that Noto lacks or makes two
   columns wide, like `∅` and `⇔`, are from DejaVu Sans Mono, or else JuliaMono, so
   every character is one column. Google Sans Code's italic and bold have the same
-  widths. All are part of the program (192 KB,
+  widths. `make.py` draws one character itself, the combining overline U+0305, for
+  the digits of a decimal that repeat, because a bar from another font lands beside
+  the digit. All are part of the program (192 KB,
   `fonts/make.py`), so that it looks the same everywhere.
   `view.html` uses the reader's own font, to keep saved documents small.
 - Text is 12 points. Two buttons change it, and on the desktop Ctrl+plus,
