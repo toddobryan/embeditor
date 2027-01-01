@@ -123,6 +123,11 @@ format). Don't change `eddy` from here.
   a language needs nothing more for them. What to shade reaches the page as
   `data-shades` on the `.em-doc` that has the cursor, and `page.js` draws it behind
   the text. The lines aren't redrawn for it.
+- **For a REPL**, as in `../rust-racket/crates/racket-app`: `EditorView`'s `on_enter`
+  is called for Enter, and Shift+Enter still starts a line. `CodeText` shows text
+  in the editor's font and colors, without an editor.
+- **Memos that use `syntax()` must read `revision()` first**, or it may still be for
+  the text before the last edit. That crashed when a shorter document replaced one.
 - **Copying takes a round trip.** The clipboard can only be filled during a copy
   event, so `page.js` asks Rust for the clip, then starts a copy itself. The
   queue waits meanwhile, so a cut deletes only what was copied.

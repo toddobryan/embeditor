@@ -130,6 +130,16 @@ struct Line {
     pieces: Rc<[(usize, Piece)]>,
 }
 
+/// The text of each piece of a line.
+fn runs<'a>(text: &'a str, pieces: &'a [(usize, Piece)]) -> impl Iterator<Item = (&'a str, Piece)> {
+    let mut rest = text;
+    pieces.iter().map(move |&(len, piece)| {
+        let (run, after) = rest.split_at(len);
+        rest = after;
+        (run, piece)
+    })
+}
+
 fn lines(doc: &Document, generation: u64, syntax: &Syntax) -> Vec<Line> {
     let text = doc.text().to_string();
     let mut tokens = syntax.styles().peekable();
@@ -221,6 +231,28 @@ fn class(style: Style) -> &'static str {
     }
 }
 
+/// Text in the same font and colors as an [`EditorView`](crate::EditorView), but
+/// only to look at. Its styles come with an `EditorView` on the same page.
+#[component]
+pub fn CodeText(text: String, colorer: Colorer) -> Element {
+    let doc = Document::from_plain_text(&text);
+    let lines = lines(&doc, 0, &Syntax::new(&doc, colorer));
+    rsx! {
+        div { class: "em-code",
+            for line in lines {
+                div { key: "{line.key}", class: "em-line",
+                    for (run, piece) in runs(&line.text, &line.pieces) {
+                        // Plain text has no embeds.
+                        if let Piece::Text(style) = piece {
+                            span { class: class(style), "{run}" }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
 #[component]
 pub fn DocView(
     editor: Signal<Editor>,
@@ -253,6 +285,9 @@ pub fn DocView(
     let shown = path.clone();
     // Unlike the lines, this changes when only the cursor moves.
     let shades = use_memo(move || {
+        // Without this, `syntax` may still be for the text before the last edit,
+        // which can be longer.
+        revision();
         let ed = editor.read();
         let sel = ed.selection();
         if sel.path != shown || sel.anchor != sel.head {
@@ -295,19 +330,16 @@ fn LineView(
 ) -> Element {
     // With keys, an embed is moved rather than made to show another one when
     // the number of pieces before it changes.
-    let mut at = 0;
-    let pieces = pieces.iter().enumerate().map(|(i, &(len, piece))| {
-        let run = &text[at..at + len];
-        at += len;
-        match piece {
+    let pieces = runs(&text, &pieces)
+        .enumerate()
+        .map(|(i, (run, piece))| match piece {
             Piece::Text(style) => rsx! {
                 span { key: "{i}", class: class(style), "{run}" }
             },
             Piece::Embed(id) => rsx! {
                 EmbedView { key: "embed-{id.index()}", editor, path: path.clone(), id }
             },
-        }
-    });
+        });
     rsx! {
         div { class: "em-line", {pieces} }
     }
@@ -394,14 +426,9 @@ mod tests {
             doc.insert_embed(at, Box::new(block)).unwrap();
         }
         let show = |line: Line| {
-            let mut rest = &*line.text;
-            let pieces = line.pieces.iter().map(|&(len, piece)| {
-                let (run, after) = rest.split_at(len);
-                rest = after;
-                match piece {
-                    Piece::Text(style) => format!("{run}:{}", class(style).replace("em-tok-", "")),
-                    Piece::Embed(_) => "*".to_owned(),
-                }
+            let pieces = runs(&line.text, &line.pieces).map(|(run, piece)| match piece {
+                Piece::Text(style) => format!("{run}:{}", class(style).replace("em-tok-", "")),
+                Piece::Embed(_) => "*".to_owned(),
             });
             pieces.collect::<Vec<_>>().join("|").replace("em-text ", "")
         };
@@ -501,5 +528,40 @@ mod tests {
             "0:0:2:1:21 1:1:1:1:16 2:1:4:1:15 3:1:7:1:14 4:1:10:1:13 wrong:1:17:1:20"
         );
         assert_eq!(syntax.shades(&doc, 1), "");
+    }
+
+    thread_local! {
+        static SHOWN: std::cell::Cell<Option<Signal<Editor>>> = const { std::cell::Cell::new(None) };
+    }
+
+    /// The brackets are the old document's until they're found again, and the
+    /// new one may be too short for them.
+    #[test]
+    fn a_shorter_document_can_replace_one_with_shades() {
+        fn app() -> Element {
+            use_context_provider(|| {
+                Some(Colorer(|text| {
+                    let brackets = text.chars().enumerate().filter(|(_, c)| "()".contains(*c));
+                    brackets
+                        .map(|(at, _)| token(at..at + 1, Kind::Paren))
+                        .collect()
+                }))
+            });
+            let editor = use_signal(|| Editor::new(Document::new()));
+            SHOWN.set(Some(editor));
+            rsx! {
+                DocView { editor, path: vec![] }
+            }
+        }
+        // Which is found first varies.
+        for _ in 0..50 {
+            let mut dom = VirtualDom::new(app);
+            dom.rebuild_in_place();
+            let mut editor = SHOWN.get().unwrap();
+            dom.in_runtime(|| editor.write().paste_plain("(f (g 1) 2)"));
+            dom.render_immediate(&mut dioxus::core::NoOpMutations);
+            dom.in_runtime(|| editor.write().set_document(Document::new()));
+            dom.render_immediate(&mut dioxus::core::NoOpMutations);
+        }
     }
 }

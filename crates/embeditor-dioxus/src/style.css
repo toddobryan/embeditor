@@ -1,4 +1,4 @@
-.em-scroll {
+.em-scroll, .em-code {
   --em-fg: #1f2430;
   --em-bg: #ffffff;
   --em-muted: #8a91a0;
@@ -32,9 +32,6 @@
   --em-shade-5: #f8e3fc;
   /* DrRacket's pink. */
   --em-shade-wrong: rgb(255 192 203);
-  overflow: auto;
-  height: 100%;
-  background: var(--em-bg);
   color: var(--em-fg);
   /* See fonts.rs. The first has no Greek and few symbols. */
   /* page.js changes the size. */
@@ -43,8 +40,11 @@
   /* The caret must be able to go between any two characters. */
   font-variant-ligatures: none;
 }
+.em-scroll { overflow: auto; height: 100%; background: var(--em-bg); }
+/* page.js sets this one, for the whole page. */
+.em-code { --em-font-size: var(--em-page-font-size, 12pt); }
 @media (prefers-color-scheme: dark) {
-  .em-scroll {
+  .em-scroll, .em-code {
     --em-fg: #dfe3ec;
     --em-bg: #1b1e26;
     --em-muted: #6d7588;

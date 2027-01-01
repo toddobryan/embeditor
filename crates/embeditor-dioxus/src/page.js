@@ -385,7 +385,7 @@ function onKey(ev) {
     case "Delete":
       return command("delete", { word }), true;
     case "Enter":
-      return command("newline"), true;
+      return command("newline", { shift: ev.shiftKey }), true;
     case "Tab":
       if (leaving || ev.shiftKey || ctrl) return false;
       return command("tab"), true;
@@ -448,6 +448,8 @@ function setFontSize(size) {
   const line = Array.from(root.children).find((el) => el.getBoundingClientRect().bottom > top);
   const before = line?.getBoundingClientRect().top;
   scroll.style.setProperty("--em-font-size", `${size}pt`);
+  // For `CodeText`, which is outside the editor.
+  document.documentElement.style.setProperty("--em-page-font-size", `${size}pt`);
   if (line) scroll.scrollTop += line.getBoundingClientRect().top - before;
   const r = draw();
   if (r && at.bottom > top && at.top < bottom) reveal(r);

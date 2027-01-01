@@ -55,7 +55,10 @@ pub enum Command {
     Text {
         text: String,
     },
-    Newline,
+    /// The Enter key, and whether it was with Shift.
+    Newline {
+        shift: bool,
+    },
     Tab,
     Backspace {
         word: bool,
@@ -148,7 +151,7 @@ impl PagePos {
 fn run(command: Command, ed: &mut Editor, drag: &mut Option<Pos>) {
     match command {
         Command::Text { text } => ed.type_text(&text),
-        Command::Newline => ed.newline(),
+        Command::Newline { .. } => ed.newline(),
         Command::Tab => ed.tab(),
         Command::Backspace { word } => ed.backspace(word),
         Command::Delete { word } => ed.delete(word),
@@ -214,6 +217,7 @@ pub async fn follow(
     mut ack: Signal<u64>,
     ctx: ExportCtx,
     paste_from: Option<PasteSource>,
+    on_enter: Option<Callback<()>>,
 ) {
     let mut drag = None;
     loop {
@@ -248,6 +252,9 @@ pub async fn follow(
                             let command = Command::Paste { rich, plain };
                             run(command, &mut editor.write(), &mut drag);
                         }
+                    }
+                    Command::Newline { shift: false } if let Some(on_enter) = on_enter => {
+                        on_enter.call(());
                     }
                     command => run(command, &mut editor.write(), &mut drag),
                 }

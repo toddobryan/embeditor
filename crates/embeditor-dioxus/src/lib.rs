@@ -27,6 +27,7 @@ use embeditor_core::{Document, Editor, ExportCtx, Pos};
 
 pub use embeditor_core as core;
 pub use image::insert_image_file;
+pub use view::CodeText;
 
 /// Styles for the component. [`EditorView`] includes them itself, and the fonts.
 pub const STYLE: &str = include_str!("style.css");
@@ -83,6 +84,10 @@ pub fn EditorView(
     /// has nothing, the text is pasted.
     #[props(default)]
     paste_from: Option<PasteSource>,
+    /// Called for Enter, instead of starting a new line, which Shift+Enter still
+    /// does. Everything typed before it is in the editor by then.
+    #[props(default)]
+    on_enter: Option<Callback<()>>,
 ) -> Element {
     let id = use_hook(|| {
         static NEXT: AtomicU64 = AtomicU64::new(0);
@@ -102,7 +107,9 @@ pub fn EditorView(
         images.connect(eval);
         page.set(Some(eval));
         let ctx = ExportCtx::new(language.clone());
-        spawn(command::follow(eval, editor, ack, ctx, paste_from));
+        spawn(command::follow(
+            eval, editor, ack, ctx, paste_from, on_enter,
+        ));
     });
     use_drop(move || {
         if let Some(page) = *page.peek() {
