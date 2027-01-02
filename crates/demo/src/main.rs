@@ -5,9 +5,6 @@
 #[cfg(all(feature = "desktop", target_os = "linux"))]
 mod clipboard;
 mod colors;
-mod files;
-#[cfg(feature = "desktop")]
-mod folder;
 
 use dioxus::html::FileData;
 use dioxus::prelude::*;
@@ -16,8 +13,15 @@ use embeditor_core::syntax::Colorer;
 use embeditor_core::{
     Document, Editor, EmbedRegistry, ExportCtx, Pos, archive_files, export, load, save,
 };
+use embeditor_dioxus::files::{FileButtons, FilePicker, FileSettings, UnsavedDialog, use_files};
 use embeditor_dioxus::{EditorView, PasteSource, TextSize, change_text_size, insert_image_file};
-use files::{FileButtons, FilePicker, UnsavedDialog, use_files};
+
+/// A new document is empty.
+const SETTINGS: FileSettings = FileSettings {
+    app: "embeditor",
+    extension: "rkt",
+    template: "",
+};
 
 const LANGUAGE: &str = "racket";
 
@@ -71,7 +75,7 @@ fn sample() -> Editor {
 fn App() -> Element {
     let mut editor = use_signal(sample);
     let mut message = use_signal(String::new);
-    let files = use_files(editor, message);
+    let files = use_files(SETTINGS, editor, message, use_callback(|()| {}));
     #[cfg(all(feature = "desktop", target_os = "linux"))]
     let paste_from: Option<PasteSource> = Some(use_callback(move |()| {
         Box::pin(clipboard::from_drracket(message)) as _
@@ -98,6 +102,7 @@ fn App() -> Element {
     rsx! {
         style { {include_str!("../demo.css")} }
         main {
+            onkeydown: move |ev| files.on_key(&ev),
             // Clicking a button shouldn't take focus from the editor.
             div { class: "toolbar", onmousedown: |ev| ev.prevent_default(),
                 FileButtons { files }

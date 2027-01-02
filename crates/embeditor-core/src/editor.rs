@@ -13,15 +13,13 @@ use std::ops::Range;
 use unicode_segmentation::UnicodeSegmentation;
 
 use crate::builtin::NestedEditor;
-use crate::document::{DocError, Document, sanitize};
+use crate::document::{DocError, Document, INDENT, sanitize};
 use crate::embed::{Embed, EmbedId, EmbedRegistry, is_embed_char};
 use crate::export::ExportCtx;
 use crate::format::{self, FormatError};
 use crate::names::{self, Completion};
 
 pub type Path = Vec<EmbedId>;
-
-const INDENT: &str = "  ";
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Pos {
@@ -504,8 +502,7 @@ impl Editor {
     }
 
     pub fn paste_plain(&mut self, s: &str) {
-        let s = s.replace("\r\n", "\n").replace('\r', "\n");
-        self.replace_selection(sanitize(&s).into_owned(), Kind::Other);
+        self.replace_selection(sanitize(s).into_owned(), Kind::Other);
     }
 
     /// Paste [`Clip::rich`].

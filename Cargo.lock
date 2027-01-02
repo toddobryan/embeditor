@@ -1546,15 +1546,12 @@ dependencies = [
 name = "embeditor-demo"
 version = "0.1.0"
 dependencies = [
- "base64 0.22.1",
  "dioxus",
  "embeditor-core",
  "embeditor-dioxus",
  "embeditor-wxme",
  "futures-channel",
  "gtk",
- "rfd",
- "tempfile",
 ]
 
 [[package]]
@@ -1564,7 +1561,10 @@ dependencies = [
  "base64 0.22.1",
  "dioxus",
  "embeditor-core",
+ "embeditor-wxme",
+ "rfd",
  "serde",
+ "tempfile",
 ]
 
 [[package]]

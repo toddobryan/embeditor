@@ -1,5 +1,4 @@
-//! Where the desktop app keeps a document: a folder, or the plain text or zip
-//! file it was opened from.
+//! Where a desktop app keeps a document: a folder, or a plain text or zip file.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -33,7 +32,7 @@ pub fn open(dir: &Path) -> Result<(Document, &Path), String> {
         _ => dir,
     };
     if !folder::is_document(dir) {
-        return Err("there is no embeditor document in that folder".into());
+        return Err("it is not a saved document. To open a file in it, use Open file.".into());
     }
     let doc = folder::load(dir, &EmbedRegistry::with_builtins()).map_err(|e| e.to_string())?;
     Ok((doc, dir))
@@ -58,10 +57,33 @@ pub fn save(doc: &Document, place: &Place) -> Result<bool, String> {
 /// Save a document to a folder that must be empty or not exist yet.
 pub fn save_new(doc: &Document, dir: &Path) -> Result<Place, String> {
     if fs::read_dir(dir).is_ok_and(|mut entries| entries.next().is_some()) {
-        return Err("that folder isn't empty; choose or make an empty one".into());
+        return Err("that folder is not empty. Choose or make an empty one.".into());
     }
     folder::save(doc, dir).map_err(|e| e.to_string())?;
     Ok(Place::Folder(dir.to_owned()))
+}
+
+/// Save a document that's only text to a file, replacing it if it's there: the
+/// dialog has asked about that. A name without an extension gets this one.
+pub fn save_new_file(doc: &Document, path: PathBuf, extension: &str) -> Result<Place, String> {
+    let path = if path.extension().is_some() {
+        path
+    } else {
+        // The dialog didn't ask about this name.
+        let path = path.with_extension(extension);
+        if path.exists() {
+            let name = path.file_name().unwrap_or_default().to_string_lossy();
+            return Err(format!("there is already a file named {name}"));
+        }
+        path
+    };
+    if fs::read(&path).is_ok_and(|bytes| embeditor_wxme::is_wxme(&bytes)) {
+        return Err(
+            "that file is from DrRacket, and would lose something. Use another name.".into(),
+        );
+    }
+    fs::write(&path, embeditor_core::save(doc)).map_err(|e| e.to_string())?;
+    Ok(Place::of_file(path, doc))
 }
 
 #[cfg(test)]
@@ -102,6 +124,30 @@ mod tests {
         let snips = tmp.path().join("snips");
         let snip = fs::read_dir(snips).unwrap().next().unwrap().unwrap();
         assert!(open(&snip.path()).is_err());
+    }
+
+    #[test]
+    fn a_new_program_is_saved_as_text() {
+        let tmp = tempfile::tempdir().unwrap();
+        let doc = Document::from_plain_text("(f)");
+        let place = save_new_file(&doc, tmp.path().join("a"), "rkt").unwrap();
+        let path = tmp.path().join("a.rkt");
+        let zip = false;
+        assert_eq!(place, Place::File { path, zip });
+        assert_eq!(fs::read_to_string(place.path()).unwrap(), "(f)");
+
+        // Without an extension, nobody was asked about replacing `a.rkt`.
+        let other = Document::from_plain_text("(g)");
+        assert!(save_new_file(&other, tmp.path().join("a"), "rkt").is_err());
+        assert_eq!(fs::read_to_string(place.path()).unwrap(), "(f)");
+        save_new_file(&other, tmp.path().join("a.rkt"), "rkt").unwrap();
+        assert_eq!(fs::read_to_string(place.path()).unwrap(), "(g)");
+
+        let drracket = tmp.path().join("b.rkt");
+        let sample = "../embeditor-wxme/tests/samples/boxes.rkt";
+        fs::copy(sample, &drracket).unwrap();
+        assert!(save_new_file(&doc, drracket.clone(), "rkt").is_err());
+        assert_eq!(fs::read(drracket).unwrap(), fs::read(sample).unwrap());
     }
 
     #[test]

@@ -18,8 +18,9 @@ dx serve --platform desktop
 ```
 
 The web version opens and saves plain text files and `.mbdz` files, which are
-zips. The desktop version opens those too, and keeps documents as folders, which
-suit Git. Both ask before discarding unsaved changes.
+zips. The desktop version opens those too, and keeps documents with snips as
+folders, which suit Git. Both ask before discarding unsaved changes. Opening or
+pasting text turns each tab into two spaces.
 
 | Key | Action |
 |---|---|
@@ -29,6 +30,7 @@ suit Git. Both ask before discarding unsaved changes.
 | Backspace in an empty box | Remove the box |
 | Ctrl+A | Select the box's contents, then the enclosing document |
 | Ctrl+C, Ctrl+X, Ctrl+V | Copy, cut, paste. Other programs get plain code. You can paste images. Copies from DrRacket keep their images and boxes in the desktop app on Linux, but not in a browser, which can't see them |
+| Ctrl+S | Save |
 | Ctrl+Z, Ctrl+Shift+Z or Ctrl+Y | Undo, redo |
 | Ctrl+plus, Ctrl+minus, Ctrl+0 | Larger, smaller, or normal text. In a browser, these zoom the page, and the buttons change only the text |
 | `\lambda`, then Alt+\ | λ. The names are DrRacket's and more of LaTeX's, listed in `crates/embeditor-core/src/names.rs`. The start of a name is enough if only one fits. Also `\R` or `\bR` for ℝ, `\^2` for ², `\_1` for ₁, and `\frac12` for ½ |
@@ -91,7 +93,7 @@ into tokens. For Racket, that's `Colorer(racket_lexer::tokens)`, from the
 |---|---|
 | `embeditor-core` | Documents, editing, undo, files, and export. No interface code. |
 | `embeditor-wxme` | Converts DrRacket's files: a library, and the command `embeditor-convert`. |
-| `embeditor-dioxus` | The `EditorView` component. |
+| `embeditor-dioxus` | The `EditorView` component, and buttons for opening and saving files. |
 | `demo` | An app showing the editor, the exported source, and the saved file's contents. |
 
 `embeditor-core` began as a copy of `eddy-core`, from the `eddy` project.

@@ -14,6 +14,9 @@
 //! other.
 
 mod command;
+pub mod files;
+#[cfg(feature = "desktop")]
+mod folder;
 mod fonts;
 mod image;
 mod view;

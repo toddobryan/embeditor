@@ -8,7 +8,7 @@ crate layout, and `FORMAT.md` for the file format.
 
 ```bash
 cargo test -p embeditor-core -p embeditor-wxme -p embeditor-dioxus
-cargo test -p embeditor-demo --features desktop    # opening and saving
+cargo test -p embeditor-dioxus --features desktop  # opening and saving
 cargo clippy --workspace --all-targets --target wasm32-unknown-unknown
 cargo clippy -p embeditor-demo --all-targets --features desktop
 cargo fmt --all
@@ -137,10 +137,22 @@ format). Don't change `eddy` from here.
   written for Linux.
 - **Images are sent to the page once each**, by key (`image.rs`), not in the
   elements, which are redrawn on every edit to their line.
-- **Desktop saving** (`demo/src/folder.rs`): a source file opened on its
-  own is never turned into a zip; once it has snips, Save asks for a folder.
-  *Save as* only accepts an empty folder.
-- **Unsaved changes** (`demo/src/files.rs`): `Editor::is_modified` compares the
+- **Opening and saving** (`files.rs` and `folder.rs` in `embeditor-dioxus`) are
+  shared by the demo and `../rust-racket`'s app. An app calls `use_files` with its
+  `FileSettings`, shows `FileButtons` and `UnsavedDialog`, and passes the keys
+  pressed anywhere in it to `Files::on_key`, for Ctrl+S. `on_open` runs when
+  another document has replaced the old one.
+- **Desktop saving:** a document without snips is saved as a text file. A source
+  file opened on its own is never turned into a zip; once it has snips, Save asks
+  for a folder, which must be empty.
+- **The system's dialogs need the app's window as parent** (`new_dialog`), or they
+  can open behind it, and the user types into the document instead. Only one is
+  open at a time. Dioxus opens the one for *Open file* itself, without a parent.
+- **Text is cleaned when it comes in** (`clean` in `document.rs`): opening and
+  pasting turn `\r\n` and `\r` into `\n`, and a tab into two spaces. So saving a
+  file from Windows changes its line breaks. Opening it doesn't count as a change.
+  A language that needs tabs would need a setting.
+- **Unsaved changes** (`files.rs`): `Editor::is_modified` compares the
   undo history with where it was when saved. Dioxus can't refuse to close a
   window, so with unsaved changes it's hidden and at once shown again, and a
   dialog asks. In a browser, `beforeunload` makes the browser ask.
@@ -164,14 +176,16 @@ failed wrong ones, and two of Racket's own test programs (140 tests) gave the
 same counts before and after converting.
 
 A converted file must never be saved over the original: on the desktop, it
-opens with no place to save, so Save asks for a folder.
+opens with no place to save, so Save asks for one, and refuses to replace a file
+from DrRacket.
 
 ## Things to know
 
 - **Never hold a signal's `peek()`, `read()`, or `write()` across an `await`**,
   even as a temporary in the same statement: the next use of it panics.
   `clippy.toml` makes Clippy warn about this, but the desktop's code is only
-  checked with `cargo clippy -p embeditor-demo --features desktop`.
+  checked with `cargo clippy -p embeditor-demo --features desktop`, which checks
+  `embeditor-dioxus`'s too.
 - **Every edit goes through `Editor::replace`**, which records undo. Embeds stay
   in their document's table after deletion because undo refers to them by id.
   Don't call `collect_garbage` on a document that has undo history.
@@ -183,7 +197,7 @@ opens with no place to save, so Save asks for a folder.
 
 ## Testing so far
 
-The core and the demo's saving have tests, including random edits fully undone
+The core and the desktop's saving have tests, including random edits fully undone
 and redone. The interface has none in the repo, but was checked on 2026-12-23 on
 Linux with temporary scripts, using real keys and clipboard, in Chrome, Firefox,
 and the desktop app. (Firefox's headless clipboard drops our format; a real

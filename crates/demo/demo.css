@@ -3,20 +3,14 @@
 body { margin: 0; font: 15px/1.5 system-ui, sans-serif; background: light-dark(#f3f5f8, #14161c); }
 main { display: flex; flex-direction: column; gap: 10px; height: 100dvh; padding: 14px; }
 .toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-button, .file {
+button, .em-file {
   font: inherit; padding: 4px 12px; border: 1px solid var(--line); border-radius: 6px;
   background: light-dark(#fff, #232732); color: inherit; cursor: pointer;
 }
 .icon { padding: 4px 8px; }
 .icon svg { display: block; height: 1.5em; }
-button:disabled { opacity: 0.45; cursor: default; }
-/* The label takes the clicks. In WebKit, the input's own button sticks out of it,
-   which would cover part of the next button. */
-.file input {
-  position: absolute; opacity: 0; width: 1px; height: 1px; overflow: hidden;
-  pointer-events: none;
-}
-.file:focus-within, button:focus-visible { outline: 2px solid #2f6fde; outline-offset: 2px; }
+button:disabled, .em-file:has(:disabled) { opacity: 0.45; cursor: default; }
+.em-file:focus-within, button:focus-visible { outline: 2px solid #2f6fde; outline-offset: 2px; }
 .editor { flex: 3; min-height: 0; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
 .panes { flex: 2; min-height: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .panes section { min-width: 0; min-height: 0; display: flex; flex-direction: column; }
@@ -30,7 +24,3 @@ pre {
 }
 pre.error { color: light-dark(#a3271b, #ff9d8f); white-space: pre-wrap; }
 @media (max-width: 640px) { .panes { grid-template-columns: 1fr; } }
-dialog { padding: 18px 22px; border: 1px solid var(--line); border-radius: 10px; }
-dialog p { margin: 0 0 10px; }
-#unsaved-question { font-weight: 600; }
-dialog::backdrop { background: rgb(0 0 0 / 0.35); }

@@ -181,15 +181,43 @@ fn deleted_embeds_inside_a_box_are_not_saved() {
 }
 
 #[test]
+fn text_comes_in_without_tabs_or_carriage_returns() {
+    let (text, clean) = ("a\r\n\tb\rc\n\n", "a\n  b\nc\n\n");
+    let doc = Document::from_plain_text(text);
+    assert_eq!(doc.text().to_string(), clean);
+
+    let mut ed = Editor::default();
+    ed.paste_plain(text);
+    assert_eq!(ed.root().text().to_string(), clean);
+
+    // In a saved document too, where the text has snips.
+    ed.insert_embed(img()).unwrap();
+    let mut files = archive_files(ed.root()).unwrap();
+    let saved = files.get_mut("text.txt").unwrap();
+    *saved = String::from_utf8(saved.clone())
+        .unwrap()
+        .replace('\n', "\r\n")
+        .into_bytes();
+    let dir = tempfile::tempdir().unwrap();
+    for (name, bytes) in files {
+        let path = dir.path().join(name);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, bytes).unwrap();
+    }
+    let doc = folder::load(dir.path(), &EmbedRegistry::with_builtins()).unwrap();
+    assert_eq!(doc.text(), ed.root().text());
+}
+
+#[test]
 fn caret_moves_by_grapheme() {
-    let mut ed = Editor::new(Document::from_plain_text("e\u{301}👩‍👩‍👧\r\nz"));
+    let mut ed = Editor::new(Document::from_plain_text("e\u{301}👩‍👩‍👧\nz"));
     let mut stops = vec![0];
     while ed.selection().head < ed.root().len_chars() {
         ed.move_right(false, false);
         stops.push(ed.selection().head);
     }
-    assert_eq!(stops, [0, 2, 7, 9, 10]);
-    let mut back = vec![10];
+    assert_eq!(stops, [0, 2, 7, 8, 9]);
+    let mut back = vec![9];
     while ed.selection().head > 0 {
         ed.move_left(false, false);
         back.push(ed.selection().head);

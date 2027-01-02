@@ -1,5 +1,6 @@
 //! The buffer: a rope of chars plus a table of embeds keyed by id.
 
+use std::borrow::Cow;
 use std::collections::{BTreeSet, HashMap};
 use std::ops::Range;
 
@@ -7,6 +8,9 @@ use ropey::Rope;
 use thiserror::Error;
 
 use crate::embed::{Embed, EmbedId};
+
+/// What the Tab key types, and what a tab in a file becomes.
+pub(crate) const INDENT: &str = "  ";
 
 #[derive(Debug, Error)]
 pub enum DocError {
@@ -70,22 +74,31 @@ pub struct Document {
     embeds: HashMap<EmbedId, Entry>,
 }
 
-/// Replace any embed-range code points with U+FFFD so that typed or
-/// pasted plain text can't forge references to embeds.
-pub(crate) fn sanitize(s: &str) -> std::borrow::Cow<'_, str> {
-    if s.chars().any(crate::is_embed_char) {
-        s.chars()
-            .map(|c| {
-                if crate::is_embed_char(c) {
-                    '\u{FFFD}'
-                } else {
-                    c
-                }
-            })
-            .collect::<String>()
+/// Make each line break a `\n`, and each tab two spaces, as the Tab key types. So nothing
+/// else has to know about `\r`, and a position in the text is the same column for everyone.
+pub(crate) fn clean(s: &str) -> Cow<'_, str> {
+    if s.contains(['\r', '\t']) {
+        s.replace("\r\n", "\n")
+            .replace('\r', "\n")
+            .replace('\t', INDENT)
             .into()
     } else {
         s.into()
+    }
+}
+
+/// [`clean`], and replace any embed-range code points with U+FFFD so that typed
+/// or pasted plain text can't forge references to embeds.
+pub(crate) fn sanitize(s: &str) -> Cow<'_, str> {
+    let s = clean(s);
+    if s.chars().any(crate::is_embed_char) {
+        let replaced = s.chars().map(|c| match c {
+            c if crate::is_embed_char(c) => '\u{FFFD}',
+            c => c,
+        });
+        replaced.collect::<String>().into()
+    } else {
+        s
     }
 }
 

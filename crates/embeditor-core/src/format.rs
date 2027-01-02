@@ -26,7 +26,7 @@ use thiserror::Error;
 use zip::write::SimpleFileOptions;
 use zip::{CompressionMethod, ZipArchive, ZipWriter};
 
-use crate::document::{Document, Entry, clean_name, parse_folder_name};
+use crate::document::{Document, Entry, clean, clean_name, parse_folder_name};
 use crate::embed::{EmbedId, EmbedRegistry};
 use crate::racket::{HELPER, HELPER_FILE, helper_place};
 
@@ -133,6 +133,7 @@ pub(crate) fn load_document(
 ) -> Result<Document, FormatError> {
     let text = files.remove(TEXT_FILE).ok_or(FormatError::NotOurs)?;
     let text = String::from_utf8(text).map_err(|_| FormatError::NotText)?;
+    let text = clean(&text);
 
     let mut folders = BTreeMap::<String, Files>::new();
     for (name, bytes) in files {

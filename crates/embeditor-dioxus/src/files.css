@@ -1,0 +1,11 @@
+/* The label takes the clicks. In WebKit, the input's own button sticks out of it,
+   which would cover part of the next button. */
+.em-file input {
+  position: absolute; opacity: 0; width: 1px; height: 1px; overflow: hidden;
+  pointer-events: none;
+}
+.em-unsaved { padding: 18px 22px; border: 1px solid light-dark(#d5dae3, #363c4a); border-radius: 10px; }
+.em-unsaved p { margin: 0 0 10px; }
+.em-unsaved p:first-child { font-weight: 600; }
+.em-unsaved div { display: flex; gap: 8px; }
+.em-unsaved::backdrop { background: rgb(0 0 0 / 0.35); }

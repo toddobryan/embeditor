@@ -1,24 +1,42 @@
 //! Opening and saving, and asking first when that would lose changes.
+//!
+//! An app calls [`use_files`], and shows [`FileButtons`] and [`UnsavedDialog`].
+//! In a browser, saving is a download. With the feature `desktop`, a document
+//! with snips goes in a folder, and any other in a text file.
 
 use dioxus::html::FileData;
 use dioxus::prelude::*;
-#[cfg(not(feature = "desktop"))]
-use embeditor_core::ZIP_EXTENSION;
-use embeditor_core::{Document, Editor, EmbedRegistry, load};
+use embeditor_core::{Document, Editor, EmbedRegistry, ZIP_EXTENSION, archive_files, load};
 
 #[cfg(feature = "desktop")]
 use crate::folder::{self, Place};
 
+/// What's different in each app.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FileSettings {
+    /// The app's name, for the window's title.
+    pub app: &'static str,
+    /// Of a file that's only text, without the `.`.
+    pub extension: &'static str,
+    /// The text that a new document starts with.
+    pub template: &'static str,
+}
+
 /// The open document's connection to its file. Get one from [`use_files`].
 #[derive(Clone, Copy, PartialEq)]
 pub struct Files {
+    settings: FileSettings,
     editor: Signal<Editor>,
+    on_open: Callback<()>,
     /// What to tell the user, usually nothing.
     message: Signal<String>,
     /// The file's name, or empty.
     name: Signal<String>,
     #[cfg(feature = "desktop")]
     place: Signal<Option<Place>>,
+    /// Whether the user is choosing a file or folder in a dialog of ours.
+    #[cfg(feature = "desktop")]
+    choosing: Signal<bool>,
     /// What we'll do once the user has decided about unsaved changes.
     pending: Signal<Option<Action>>,
 }
@@ -55,18 +73,54 @@ fn read(bytes: &[u8]) -> Result<(Document, Option<String>), String> {
 }
 
 #[cfg(feature = "desktop")]
+fn new_dialog(title: &str) -> rfd::AsyncFileDialog {
+    // Without a parent, it can open behind the window.
+    rfd::AsyncFileDialog::new()
+        .set_title(title)
+        .set_parent(&dioxus::desktop::window().window)
+}
+
+#[cfg(feature = "desktop")]
 fn file_name(path: &std::path::Path) -> String {
     let name = path.file_name().unwrap_or(path.as_os_str());
     name.to_string_lossy().into_owned()
 }
 
-pub fn use_files(editor: Signal<Editor>, message: Signal<String>) -> Files {
+/// The name for a file, given the one it had, or an empty one.
+fn name_to_save(name: &str, zip: bool, extension: &str) -> String {
+    let (stem, old) = match name.rsplit_once('.') {
+        Some((stem, old)) => (stem, old),
+        None if name.is_empty() => ("program", ZIP_EXTENSION),
+        None => (name, ""),
+    };
+    if zip {
+        format!("{stem}.{ZIP_EXTENSION}")
+    } else if [ZIP_EXTENSION, "zip"].contains(&old) {
+        // It's only text now, or always was.
+        format!("{stem}.{extension}")
+    } else {
+        name.to_owned()
+    }
+}
+
+/// `message` is where to tell the user things. `on_open` is called after another
+/// document has replaced the one in `editor`.
+pub fn use_files(
+    settings: FileSettings,
+    editor: Signal<Editor>,
+    message: Signal<String>,
+    on_open: Callback<()>,
+) -> Files {
     let files = Files {
+        settings,
         editor,
+        on_open,
         message,
         name: use_signal(String::new),
         #[cfg(feature = "desktop")]
         place: use_signal(|| None),
+        #[cfg(feature = "desktop")]
+        choosing: use_signal(|| false),
         pending: use_signal(|| None),
     };
     let modified = use_memo(move || editor.read().is_modified());
@@ -75,7 +129,7 @@ pub fn use_files(editor: Signal<Editor>, message: Signal<String>) -> Files {
         let name = files.name.read();
         let name = if name.is_empty() { "Untitled" } else { &name };
         let mark = if modified() { "*" } else { "" };
-        document::document().set_title(format!("{mark}{name} – embeditor"));
+        document::document().set_title(format!("{mark}{name} – {}", settings.app));
     });
 
     // A browser asks in its own words before leaving the page.
@@ -113,6 +167,38 @@ pub fn use_files(editor: Signal<Editor>, message: Signal<String>) -> Files {
 }
 
 impl Files {
+    /// The file's name, or empty if the document has none yet.
+    pub fn name(&self) -> String {
+        self.name.peek().clone()
+    }
+
+    /// Saves for Ctrl+S, or Command+S on a Mac. Call it for every key pressed in
+    /// the app.
+    pub fn on_key(self, ev: &KeyboardEvent) {
+        let modifiers = ev.modifiers();
+        let is_s = matches!(ev.key(), Key::Character(c) if c.eq_ignore_ascii_case("s"));
+        if !is_s || !(modifiers.ctrl() || modifiers.meta()) || modifiers.alt() {
+            return;
+        }
+        // Or a browser would save the page.
+        ev.prevent_default();
+        if !ev.is_auto_repeating() {
+            spawn(async move {
+                self.save().await;
+            });
+        }
+    }
+
+    fn start_new(self) {
+        self.begin(Action::Open(Opened {
+            doc: Document::from_plain_text(self.settings.template),
+            name: String::new(),
+            #[cfg(feature = "desktop")]
+            place: None,
+            message: String::new(),
+        }));
+    }
+
     fn begin(mut self, action: Action) {
         if self.editor.peek().is_modified() {
             self.pending.set(Some(action));
@@ -124,11 +210,19 @@ impl Files {
     fn finish(mut self, action: Action) {
         match action {
             Action::Open(opened) => {
-                self.editor.write().set_document(opened.doc);
+                {
+                    let mut editor = self.editor.write();
+                    editor.set_document(opened.doc);
+                    if opened.name.is_empty() {
+                        // After what every new one starts with.
+                        editor.move_doc_edge(true, false);
+                    }
+                }
                 self.name.set(opened.name);
                 #[cfg(feature = "desktop")]
                 self.place.set(opened.place);
                 self.message.set(opened.message);
+                self.on_open.call(());
             }
             #[cfg(feature = "desktop")]
             Action::Close => {
@@ -157,7 +251,7 @@ impl Files {
                 name,
                 message: message.unwrap_or_default(),
             })),
-            Err(e) => self.message.set(format!("Can't open {name}: {e}")),
+            Err(e) => self.message.set(format!("Cannot open {name}: {e}")),
         }
     }
 
@@ -181,23 +275,10 @@ impl Files {
         use base64::prelude::*;
         let (zip, bytes) = {
             let editor = self.editor.peek();
-            let zip = embeditor_core::archive_files(editor.root()).is_some();
+            let zip = archive_files(editor.root()).is_some();
             (zip, embeditor_core::save(editor.root()))
         };
-        let name = self.name.peek().clone();
-        let (stem, extension) = match name.rsplit_once('.') {
-            Some((stem, extension)) => (stem, extension),
-            None if name.is_empty() => ("program", ZIP_EXTENSION),
-            None => (&*name, ""),
-        };
-        let name = if zip {
-            format!("{stem}.{ZIP_EXTENSION}")
-        } else if [ZIP_EXTENSION, "zip"].contains(&extension) {
-            // It's only text now.
-            format!("{stem}.rkt")
-        } else {
-            name
-        };
+        let name = name_to_save(&self.name.peek(), zip, self.settings.extension);
         let page = document::eval(
             "const [name, data] = await dioxus.recv();
             const bytes = Uint8Array.from(atob(data), (c) => c.charCodeAt(0));
@@ -208,7 +289,7 @@ impl Files {
             setTimeout(() => URL.revokeObjectURL(link.href), 1000);",
         );
         if let Err(e) = page.send((&name, BASE64_STANDARD.encode(bytes))) {
-            self.message.set(format!("Can't save: {e}"));
+            self.message.set(format!("Cannot save: {e}"));
             return false;
         }
         self.editor.write().mark_saved();
@@ -217,9 +298,25 @@ impl Files {
         true
     }
 
+    /// What the user chooses in a dialog, or `None` if they cancel it or another
+    /// one is still open.
+    #[cfg(feature = "desktop")]
+    async fn choose(
+        mut self,
+        dialog: impl Future<Output = Option<rfd::FileHandle>>,
+    ) -> Option<rfd::FileHandle> {
+        if self.choosing.replace(true) {
+            return None;
+        }
+        let chosen = dialog.await;
+        self.choosing.set(false);
+        chosen
+    }
+
     #[cfg(feature = "desktop")]
     async fn open_folder(mut self) {
-        let Some(dir) = rfd::AsyncFileDialog::new().pick_folder().await else {
+        let dialog = new_dialog("Open folder").pick_folder();
+        let Some(dir) = self.choose(dialog).await else {
             return;
         };
         match folder::open(dir.path()) {
@@ -231,12 +328,12 @@ impl Files {
             })),
             Err(e) => {
                 let dir = dir.path().display();
-                self.message.set(format!("Can't open {dir}: {e}"));
+                self.message.set(format!("Cannot open {dir}: {e}"));
             }
         }
     }
 
-    /// Save to `place`, or ask for a folder if there is none or it can't hold
+    /// Save to `place`, or ask for another if there is none or it can't hold
     /// the document.
     #[cfg(feature = "desktop")]
     async fn save_to(mut self, place: Option<Place>) -> bool {
@@ -246,12 +343,22 @@ impl Files {
         };
         let result = match (saved, place) {
             (Ok(true), Some(place)) => Ok(place),
-            (Ok(_), _) => {
-                let dialog = rfd::AsyncFileDialog::new().set_title("Choose an empty folder");
-                let Some(dir) = dialog.pick_folder().await else {
+            (Ok(_), _) if archive_files(self.editor.peek().root()).is_some() => {
+                let dialog = new_dialog("Choose an empty folder").pick_folder();
+                let Some(dir) = self.choose(dialog).await else {
                     return false;
                 };
                 folder::save_new(self.editor.peek().root(), dir.path())
+            }
+            (Ok(_), _) => {
+                let extension = self.settings.extension;
+                let name = name_to_save(&self.name.peek(), false, extension);
+                let dialog = new_dialog("Save as").set_file_name(name).save_file();
+                let Some(file) = self.choose(dialog).await else {
+                    return false;
+                };
+                let path = file.path().to_owned();
+                folder::save_new_file(self.editor.peek().root(), path, extension)
             }
             (Err(e), _) => Err(e),
         };
@@ -265,31 +372,34 @@ impl Files {
                 true
             }
             Err(e) => {
-                self.message.set(format!("Can't save: {e}"));
+                self.message.set(format!("Cannot save: {e}"));
                 false
             }
         }
     }
 }
 
-/// A button for choosing a file.
+/// A button for choosing a file. [`FileButtons`] has its styles, and the app
+/// can style `.em-file` like its other buttons.
 #[component]
 pub fn FilePicker(
     label: String,
     #[props(default)] accept: String,
+    #[props(default)] disabled: bool,
     onpick: EventHandler<FileData>,
 ) -> Element {
     // Browsers don't report choosing the same file twice in a row, so use a
     // new input each time.
     let mut uses = use_signal(|| 0);
     rsx! {
-        label { class: "file",
+        label { class: "em-file",
             "{label}"
             for n in [uses()] {
                 input {
                     key: "{n}",
                     r#type: "file",
                     accept: "{accept}",
+                    disabled,
                     onchange: move |ev| {
                         if let Some(file) = ev.files().into_iter().next() {
                             uses += 1;
@@ -304,13 +414,19 @@ pub fn FilePicker(
 
 #[component]
 pub fn FileButtons(files: Files) -> Element {
+    // A document mustn't be replaced while the user chooses where to save it.
+    #[cfg(feature = "desktop")]
+    let disabled = (files.choosing)();
+    #[cfg(not(feature = "desktop"))]
+    let disabled = false;
     #[cfg(feature = "desktop")]
     let (open_folder, save_as) = (
         rsx! {
-            button { onclick: move |_| files.open_folder(), "Open folder…" }
+            button { disabled, onclick: move |_| files.open_folder(), "Open folder…" }
         },
         rsx! {
             button {
+                disabled,
                 onclick: move |_| async move {
                     files.save_to(None).await;
                 },
@@ -322,9 +438,12 @@ pub fn FileButtons(files: Files) -> Element {
     let (open_folder, save_as) = (rsx! {}, rsx! {});
 
     rsx! {
-        FilePicker { label: "Open file…", onpick: move |file| files.open_file(file) }
+        style { {include_str!("files.css")} }
+        button { disabled, onclick: move |_| files.start_new(), "New" }
+        FilePicker { label: "Open file…", disabled, onpick: move |file| files.open_file(file) }
         {open_folder}
         button {
+            disabled,
             onclick: move |_| async move {
                 files.save().await;
             },
@@ -353,6 +472,7 @@ pub fn UnsavedDialog(files: Files) -> Element {
     rsx! {
         dialog {
             id: "unsaved",
+            class: "em-unsaved",
             aria_labelledby: "unsaved-question",
             onmounted: |_| {
                 document::eval("document.getElementById('unsaved').showModal();");
@@ -364,8 +484,8 @@ pub fn UnsavedDialog(files: Files) -> Element {
                 }
             },
             p { id: "unsaved-question", "Save your changes first?" }
-            p { "If you don't, they'll be lost." }
-            div { class: "toolbar",
+            p { "Otherwise, they will be lost." }
+            div {
                 button {
                     autofocus: true,
                     onclick: move |_| async move {
@@ -382,7 +502,7 @@ pub fn UnsavedDialog(files: Files) -> Element {
                             files.finish(action);
                         }
                     },
-                    "Don't save"
+                    "Discard"
                 }
                 button {
                     onclick: move |_| {
@@ -391,6 +511,27 @@ pub fn UnsavedDialog(files: Files) -> Element {
                     "Cancel"
                 }
             }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn names_fit_what_is_saved() {
+        for (name, zip, expected) in [
+            ("", false, "program.rkt"),
+            ("", true, "program.mbdz"),
+            ("area.rkt", false, "area.rkt"),
+            ("area.rkt", true, "area.mbdz"),
+            ("area.mbdz", false, "area.rkt"),
+            ("my.area.zip", false, "my.area.rkt"),
+            ("notes.txt", false, "notes.txt"),
+            ("area", false, "area"),
+        ] {
+            assert_eq!(name_to_save(name, zip, "rkt"), expected, "{name} {zip}");
         }
     }
 }
